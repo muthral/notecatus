@@ -1,64 +1,47 @@
 // src/components/editor/NotebookEditor.tsx
+import { useEffect } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { AudioBlock } from './AudioBlock';
 import Toolbar from './Toolbar';
+import type { NotebookMode } from '@/types';
 
-interface NotebookEditorProps {
+interface Props {
   content: any;
   onChange?: (json: any) => void;
   editable?: boolean;
-  mode?: 'focus' | 'translate' | 'custom';
-  sourceLang?: string;
-  targetLang?: string;
-  onSourceLangChange?: (lang: string) => void;
-  onTargetLangChange?: (lang: string) => void;
-  globalLang?: string;
-  onGlobalLangChange?: (lang: string) => void;
+  mode?: NotebookMode;
+  sourceLang?: string; targetLang?: string; globalLang?: string;
+  onSourceLangChange?: (l: string) => void;
+  onTargetLangChange?: (l: string) => void;
+  onGlobalLangChange?: (l: string) => void;
+  maxHeight?: string;
 }
 
 export default function NotebookEditor({
-  content,
-  onChange,
-  editable = true,
-  mode = 'focus',
-  sourceLang = 'en-US',
-  targetLang = 'id-ID',
-  onSourceLangChange,
-  onTargetLangChange,
-  globalLang = 'en-US',
-  onGlobalLangChange,
-}: NotebookEditorProps) {
+  content, onChange, editable = true, mode = 'focus',
+  sourceLang = 'en-US', targetLang = 'id-ID', globalLang = 'en-US',
+  onSourceLangChange, onTargetLangChange, onGlobalLangChange, maxHeight = '62vh',
+}: Props) {
   const editor = useEditor({
-    extensions: [StarterKit, Placeholder.configure({ placeholder: 'Start writing...' }), AudioBlock],
+    extensions: [StarterKit, Placeholder.configure({ placeholder: 'Mulai menulis…' }), AudioBlock],
     content,
     editable,
-    onUpdate: ({ editor }) => {
-  onChange?.(editor.getJSON());
-},
-    editorProps: {
-      attributes: {
-        class: 'prose prose-sm max-w-none p-1 min-h-[300px] focus:outline-none leading-[32px] pt-[0px]',
-      },
-    },
+    onUpdate: ({ editor }) => onChange?.(editor.getJSON()),
+    editorProps: { attributes: { class: 'min-h-[260px] pb-16 pt-0 text-[15px] leading-8 focus:outline-none', spellcheck: 'false' } },
   });
 
+  // Ganti mode baca/edit tanpa membuat ulang editor (posisi scroll & kursor tetap).
+  useEffect(() => { editor?.setEditable(editable); }, [editor, editable]);
+
   return (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
       {editable && (
-        <Toolbar
-          editor={editor}
-          mode={mode}
-          sourceLang={sourceLang}
-          targetLang={targetLang}
-          onSourceLangChange={onSourceLangChange}
-          onTargetLangChange={onTargetLangChange}
-          globalLang={globalLang}
-          onGlobalLangChange={onGlobalLangChange}
-        />
+        <Toolbar editor={editor} mode={mode} sourceLang={sourceLang} targetLang={targetLang} globalLang={globalLang}
+          onSourceLangChange={onSourceLangChange} onTargetLangChange={onTargetLangChange} onGlobalLangChange={onGlobalLangChange} />
       )}
-      <div className="max-h-[60vh] overflow-y-auto paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] px-4 pt-3">
+      <div className="paper overflow-y-auto px-4 sm:px-6" style={{ maxHeight }}>
         <EditorContent editor={editor} />
       </div>
     </div>

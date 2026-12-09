@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertCircle, CheckCircle } from 'lucide-react';
 
 interface ReportModalProps {
@@ -60,55 +59,43 @@ export default function ReportModal({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Report User</DialogTitle>
+          <DialogTitle>Laporkan pengguna</DialogTitle>
         </DialogHeader>
 
         {success ? (
           <div className="flex flex-col items-center py-6 space-y-3">
-            <CheckCircle className="h-12 w-12 text-emerald-500" />
-            <p className="text-center font-medium">Report submitted</p>
+            <CheckCircle className="h-12 w-12 text-success" />
+            <p className="text-center font-medium">Laporan terkirim</p>
             <p className="text-sm text-muted-foreground text-center">
-              Thank you for helping keep vokaloop safe.
+              Terima kasih sudah membantu menjaga Vokaloop tetap aman.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Reporting <span className="font-medium text-foreground">@{targetUsername}</span>
+              Melaporkan <span className="font-medium text-foreground">@{targetUsername}</span>
             </p>
 
             {error && (
-              <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800">
-                <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/30">
+                <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-destructive">{error}</p>
               </div>
             )}
 
             <div className="space-y-2">
-              <Label>Reason</Label>
-              <Select
-                value={reason}
-                onValueChange={(v) => setReason(v as ReportReason)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {REPORT_REASONS.map((r) => (
-                    <SelectItem key={r.value} value={r.value}>
-                      {r.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>Alasan</Label>
+              <select value={reason} onChange={(e) => setReason(e.target.value as ReportReason)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {REPORT_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </select>
             </div>
 
             {reason === 'other' && (
               <div className="space-y-2">
-                <Label htmlFor="detail">Details</Label>
+                <Label htmlFor="detail">Detail</Label>
                 <Textarea
                   id="detail"
-                  placeholder="Please describe the issue..."
+                  placeholder="Ceritakan masalahnya…"
                   value={detail}
                   onChange={(e) => setDetail(e.target.value)}
                   rows={3}
@@ -117,15 +104,15 @@ export default function ReportModal({
             )}
 
             <Button
-              className="w-full bg-rose-500 hover:bg-rose-600 text-white"
+              className="h-10 w-full font-bold"
               onClick={handleSubmit}
               disabled={loading}
             >
-              {loading ? 'Submitting...' : 'Submit Report'}
+              {loading ? 'Mengirim…' : 'Kirim laporan'}
             </Button>
 
             <p className="text-xs text-muted-foreground text-center">
-              This report will be reviewed by our team. All reports are anonymous.
+              Laporan akan ditinjau tim kami. Semua laporan bersifat anonim.
             </p>
           </div>
         )}

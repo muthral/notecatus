@@ -1,4 +1,4 @@
-// src/hooks/useLocalNotebook.ts
+// src/hooks/useLocalNotebook.ts — draft milik tamu (belum login), disimpan di localStorage.
 import type { Notebook, NotebookMode } from '@/types';
 
 const STORAGE_KEY = 'vokaloop-notebooks';
@@ -13,46 +13,42 @@ function loadAll(): Notebook[] {
 }
 
 function saveAll(notebooks: Notebook[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(notebooks));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(notebooks)); } catch { /* quota / private mode */ }
 }
 
-let localId = Date.now();
+export function makeDefaultContent(mode: NotebookMode, sourceLang = 'en-US', targetLang = 'id-ID') {
+  if (mode === 'custom') return { type: 'doc', content: [{ type: 'paragraph', content: [] }] };
 
-function makeDefaultContent(mode: NotebookMode) {
-  const block = (word = '', audioType = 'vocabulary', lang = '') =>
-    ({ type: 'audioBlock', attrs: { word, audioType, lang } });
-
-  const makeParagraph = (b: any) => ({
-    type: 'paragraph',
-    content: [{ type: 'text', text: '  ' }, b, { type: 'text', text: '  ' }],
-  });
-
-  if (mode === 'custom') {
-    return { type: 'doc', content: [{ type: 'paragraph', content: [] }] };
-  }
+  const sp = (t = '  ') => ({ type: 'text', text: t });
+  const rows = 5;
 
   if (mode === 'translate') {
-    const paragraphs: any[] = [];
-    for (let i = 0; i < 5; i++) {
-      const pid = `pair-${Date.now()}-${i}`;
-      paragraphs.push({
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: ' ' },
-          { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: 'en-US', pairId: pid } },
-          { type: 'text', text: ' ' },
-          { type: 'audioBlock', attrs: { word: '', audioType: 'translation', lang: 'id-ID', pairId: pid } },
-          { type: 'text', text: ' ' },
-        ],
-      });
-    }
-    return { type: 'doc', content: paragraphs };
+    const stamp = Date.now();
+    return {
+      type: 'doc',
+      content: Array.from({ length: rows }, (_, i) => {
+        const pairId = `pair-${stamp}-${i}`;
+        return {
+          type: 'paragraph',
+          content: [
+            sp(' '),
+            { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: sourceLang, pairId } },
+            sp(' '),
+            { type: 'audioBlock', attrs: { word: '', audioType: 'translation', lang: targetLang, pairId } },
+            sp(' '),
+          ],
+        };
+      }),
+    };
   }
 
-  const paragraphs = Array.from({ length: 5 }, () =>
-    makeParagraph(block('', 'vocabulary', 'en-US'))
-  );
-  return { type: 'doc', content: paragraphs };
+  return {
+    type: 'doc',
+    content: Array.from({ length: rows }, () => ({
+      type: 'paragraph',
+      content: [sp(), { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: sourceLang, pairId: '' } }, sp()],
+    })),
+  };
 }
 
 export const localNotebookHelper = {
@@ -60,9 +56,9 @@ export const localNotebookHelper = {
   makeDefaultContent,
 
   create: (title: string, mode: NotebookMode = 'focus'): Notebook => {
-    const all = loadAll();
+    const now = new Date().toISOString();
     const nb: Notebook = {
-      id: `local-${localId++}`,
+      id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       user_id: 'guest',
       title,
       mode,
@@ -73,24 +69,19 @@ export const localNotebookHelper = {
       is_published: false,
       is_public: false,
       share_id: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at: now,
+      updated_at: now,
     };
-    saveAll([nb, ...all]);
+    saveAll([nb, ...loadAll()]);
     return nb;
   },
 
   update: (id: string, updates: Partial<Notebook>): Notebook => {
-    const all = loadAll();
-    const updated = all.map((nb) =>
-      nb.id === id ? { ...nb, ...updates, updated_at: new Date().toISOString() } : nb
-    );
+    const updated = loadAll().map((nb) => (nb.id === id ? { ...nb, ...updates, updated_at: new Date().toISOString() } : nb));
     saveAll(updated);
     return updated.find((nb) => nb.id === id)!;
   },
 
-  remove: (id: string) => {
-    const all = loadAll().filter((nb) => nb.id !== id);
-    saveAll(all);
-  },
+  remove: (id: string) => saveAll(loadAll().filter((nb) => nb.id !== id)),
+  clear: () => saveAll([]),
 };

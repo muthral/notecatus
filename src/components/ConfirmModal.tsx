@@ -1,4 +1,3 @@
-// src/components/ConfirmModal.tsx
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -8,19 +7,20 @@ interface ConfirmModalProps {
   onConfirm: () => void;
   title: string;
   description: string;
+  confirmLabel?: string;
 }
 
-export default function ConfirmModal({ isOpen, onClose, onConfirm, title, description }: ConfirmModalProps) {
+export default function ConfirmModal({ isOpen, onClose, onConfirm, title, description, confirmLabel = 'Hapus' }: ConfirmModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-sm max-w-[90vw]">
+    <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-[90vw] sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="break-all line-clamp-2">{title}</DialogTitle>
-          <DialogDescription className="break-all">{description}</DialogDescription>
+          <DialogTitle className="line-clamp-2 break-words font-heading text-lg font-extrabold">{title}</DialogTitle>
+          <DialogDescription className="break-words">{description}</DialogDescription>
         </DialogHeader>
-        <div className="flex gap-2 justify-end mt-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" size="sm" onClick={() => { onConfirm(); onClose(); }}>Delete</Button>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" className="h-9" onClick={onClose}>Batal</Button>
+          <Button variant="destructive" className="h-9" onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</Button>
         </div>
       </DialogContent>
     </Dialog>

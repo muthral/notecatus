@@ -246,7 +246,6 @@ export function useLeaderboard(userId: string | undefined) {
   const addLeaderboardPoints = useCallback(async (points: number) => {
     if (!userId) return;
     try {
-      const weekStart = getWeekStart();
       await supabase.rpc('add_user_points', { p_user_id: userId, p_points: points });
       await fetchLeaderboard();
     } catch (err) {

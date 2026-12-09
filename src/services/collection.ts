@@ -47,7 +47,7 @@ export async function addNotebookToCollection(collectionId: string, notebookId: 
     .select('*')
     .eq('collection_id', collectionId)
     .eq('notebook_id', notebookId)
-    .single();
+    .maybeSingle();
 
   if (existing) return;
 
@@ -74,6 +74,40 @@ export async function removeNotebookFromCollectionPublicView(collectionId: strin
     .eq('collection_id', collectionId)
     .eq('notebook_id', notebookId);
   if (error) throw error;
+}
+
+/** Satu query untuk semua koleksi (sebelumnya satu query per koleksi). */
+export async function fetchNotebookIdsByCollections(collectionIds: string[]): Promise<Record<string, string[]>> {
+  const map: Record<string, string[]> = {};
+  collectionIds.forEach((id) => { map[id] = []; });
+  if (!collectionIds.length) return map;
+  const { data, error } = await supabase.from('collection_notebooks').select('collection_id, notebook_id').in('collection_id', collectionIds);
+  if (error) throw error;
+  (data ?? []).forEach((r: any) => map[r.collection_id]?.push(r.notebook_id));
+  return map;
+}
+
+/** Jadikan koleksi publik/privat dan sinkronkan status publik catatan di dalamnya. */
+export async function setCollectionPublic(collectionId: string, isPublic: boolean, userId: string): Promise<void> {
+  await togglePublicCollection(collectionId, isPublic);
+  const ids = await fetchNotebookIdsByCollection(collectionId);
+  if (!ids.length) return;
+
+  if (isPublic) {
+    await supabase.from('notebooks').update({ is_public: true, public_source: 'collection' }).in('id', ids).eq('user_id', userId);
+    return;
+  }
+  // Catatan yang masih ada di koleksi publik lain tetap publik.
+  const { data: others } = await supabase.from('collection_notebooks').select('notebook_id, collection_id').in('notebook_id', ids).neq('collection_id', collectionId);
+  const otherCollectionIds = [...new Set((others ?? []).map((r: any) => r.collection_id))];
+  let publicOthers = new Set<string>();
+  if (otherCollectionIds.length) {
+    const { data: pub } = await supabase.from('collections').select('id').in('id', otherCollectionIds).eq('is_published', true);
+    publicOthers = new Set((pub ?? []).map((c: any) => c.id));
+  }
+  const stillPublic = new Set((others ?? []).filter((r: any) => publicOthers.has(r.collection_id)).map((r: any) => r.notebook_id));
+  const toPrivate = ids.filter((id) => !stillPublic.has(id));
+  if (toPrivate.length) await supabase.from('notebooks').update({ is_public: false, public_source: 'individual' }).in('id', toPrivate).eq('user_id', userId);
 }
 
 export async function fetchNotebookIdsByCollection(collectionId: string): Promise<string[]> {

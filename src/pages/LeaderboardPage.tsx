@@ -1,205 +1,103 @@
-// src/pages/LeaderboardPage.tsx
+import { Link } from 'react-router-dom';
+import { ChevronDown, ChevronUp, Gem, Medal, Minus, Trophy, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLeaderboard } from '@/hooks/useLeaderboard';
-import { Trophy, User, ChevronUp, ChevronDown, Minus, Medal, Gem } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { MascotMessage } from '@/components/brand/Illustrations';
+import { Mascot } from '@/components/brand/Mascot';
 
-const LEAGUE_NAMES: Record<number, string> = {
-  1: 'Diamond',
-  2: 'Gold',
-  3: 'Silver',
-  4: 'Bronze',
+const LEAGUES: Record<number, { name: string; icon: React.ReactNode; tint: string }> = {
+  1: { name: 'Diamond', icon: <Gem className="h-6 w-6 text-primary" />, tint: 'bg-sky' },
+  2: { name: 'Gold', icon: <Medal className="h-6 w-6 text-warning" />, tint: 'bg-sand' },
+  3: { name: 'Silver', icon: <Medal className="h-6 w-6 text-muted-foreground" />, tint: 'bg-muted' },
+  4: { name: 'Bronze', icon: <Medal className="h-6 w-6 text-peach" />, tint: 'bg-peach/30' },
 };
-
-const LEAGUE_ICONS: Record<number, React.ReactNode> = {
-  1: <Gem className="h-6 w-6 text-purple-500" />,
-  2: <Medal className="h-6 w-6 text-amber-400" />,
-  3: <Medal className="h-6 w-6 text-gray-400" />,
-  4: <Medal className="h-6 w-6 text-amber-700" />,
-};
-
-const LEAGUE_COLORS: Record<number, string> = {
-  1: 'border-purple-500 bg-purple-50 dark:bg-purple-950/30',
-  2: 'border-amber-400 bg-amber-50 dark:bg-amber-950/30',
-  3: 'border-gray-400 bg-gray-50 dark:bg-gray-950/30',
-  4: 'border-amber-700 bg-amber-50 dark:bg-amber-950/30',
-};
+const MEDALS = ['🥇', '🥈', '🥉'];
 
 export default function LeaderboardPage() {
-  const { user } = useAuth();
-  const { leaderboard, loading, getLeagueName, userLeague, userGroup } = useLeaderboard(user?.id);
+  const { user, openAuth } = useAuth();
+  const { leaderboard, loading, userLeague, userGroup } = useLeaderboard(user?.id);
 
-  // Selalu render layout, ganti isi berdasarkan loading
-  const leagueName = LEAGUE_NAMES[userLeague || 3] || 'Silver';
-  const leagueIcon = LEAGUE_ICONS[userLeague || 3] || LEAGUE_ICONS[3];
-  const leagueColor = LEAGUE_COLORS[userLeague || 3] || LEAGUE_COLORS[3];
+  if (!user) {
+    return (
+      <MascotMessage mood="think" size={130} title="Liga butuh akun"
+        action={<Button className="h-11 px-6 font-bold" onClick={() => openAuth('Masuk untuk ikut liga mingguan dan melihat peringkatmu.')}>Masuk / Daftar</Button>}>
+        Kumpulkan poin dari quiz dan quest, lalu naik liga tiap minggu.
+      </MascotMessage>
+    );
+  }
+
+  const league = LEAGUES[userLeague || 3] ?? LEAGUES[3];
+  const total = leaderboard?.totalUsers ?? 0;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6">
-      <div className="flex items-center gap-3 mb-6">
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Trophy className="h-6 w-6 text-amber-500" />
-          Weekly League
-        </h1>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="flex items-center gap-4">
+        <Mascot mood="cheer" size={72} className="hidden shrink-0 sm:block" />
+        <div>
+          <h1 className="flex items-center gap-2 font-heading text-3xl font-extrabold"><Trophy className="h-7 w-7 text-warning" /> Liga mingguan</h1>
+          <p className="text-sm text-muted-foreground">Kumpulkan poin dari quiz dan quest. Tiga teratas naik liga.</p>
+        </div>
       </div>
 
-      <div className={`bg-card border rounded-xl p-4 ${leagueColor} mb-6`}>
-        <div className="flex items-center justify-between">
+      <div className={cn('rounded-3xl border p-5', league.tint)}>
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm text-muted-foreground">Your League</p>
-            <div className="flex items-center gap-2">
-              {leagueIcon}
-              <p className="text-lg font-medium">{leagueName}</p>
-            </div>
+            <p className="text-xs font-semibold text-muted-foreground">Ligamu</p>
+            <p className="mt-0.5 flex items-center gap-2 font-heading text-2xl font-extrabold">{league.icon}{league.name}</p>
           </div>
           <div className="text-right">
-            <p className="text-sm text-muted-foreground">Group {userGroup}</p>
-            <p className="text-sm font-medium">
-              {loading ? (
-                <span className="inline-block h-4 w-8 bg-muted rounded animate-pulse" />
-              ) : (
-                <>#{leaderboard?.userRank || '?'} of {leaderboard?.totalUsers || 0}</>
-              )}
-            </p>
+            <p className="text-xs font-semibold text-muted-foreground">Grup {userGroup}</p>
+            <p className="font-heading text-lg font-extrabold">{loading ? '…' : `#${leaderboard?.userRank || '?'} dari ${total}`}</p>
           </div>
         </div>
         {!loading && leaderboard && (
-          <div className="mt-3 flex items-center gap-4 text-sm flex-wrap">
-            <div>
-              <span className="text-muted-foreground">Your Points:</span>
-              <span className="font-bold ml-1">{leaderboard.userPoints}</span>
-            </div>
-            {leaderboard.userRank && leaderboard.userRank <= 3 && (
-              <span className="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-full text-xs">
-                🎉 Promotion zone!
-              </span>
-            )}
-            {leaderboard.userRank && leaderboard.userRank > leaderboard.totalUsers - 3 && leaderboard.userRank <= leaderboard.totalUsers && (
-              <span className="text-red-600 bg-red-50 dark:bg-red-950/30 px-2 py-0.5 rounded-full text-xs">
-                ⚠️ Demotion zone
-              </span>
-            )}
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="rounded-full bg-background/70 px-3 py-1 font-bold">{leaderboard.userPoints} poin</span>
+            {leaderboard.userRank && leaderboard.userRank <= 3 && <span className="rounded-full bg-success/20 px-3 py-1 text-xs font-bold text-success">🎉 Zona naik liga</span>}
+            {leaderboard.userRank && leaderboard.userRank > total - 3 && leaderboard.userRank <= total && total > 3 && <span className="rounded-full bg-destructive/15 px-3 py-1 text-xs font-bold text-destructive">⚠️ Zona turun liga</span>}
           </div>
         )}
       </div>
 
       {loading ? (
-        <div className="bg-card border rounded-xl overflow-hidden">
-          <div className="divide-y divide-border">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center gap-3 px-4 py-3">
-                <div className="w-8 text-center flex-shrink-0">
-                  <div className="h-5 w-5 bg-muted rounded animate-pulse mx-auto" />
-                </div>
-                <div className="flex-1 min-w-0 flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-full bg-muted animate-pulse flex-shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <div className="h-4 w-32 bg-muted rounded animate-pulse mb-1" />
-                    <div className="h-3 w-20 bg-muted rounded animate-pulse" />
-                  </div>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <div className="h-4 w-12 bg-muted rounded animate-pulse" />
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="divide-y overflow-hidden rounded-2xl border bg-card">
+          {[1, 2, 3, 4, 5].map((i) => <div key={i} className="flex items-center gap-3 px-4 py-3"><div className="h-8 w-8 animate-pulse rounded-full bg-muted" /><div className="h-4 w-32 animate-pulse rounded bg-muted" /></div>)}
         </div>
       ) : !leaderboard || leaderboard.users.length === 0 ? (
-        <div className="bg-card border rounded-xl p-12 text-center text-muted-foreground">
-          <Trophy className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
-          <p className="font-medium">No users in your league yet</p>
-          <p className="text-sm">Complete quizzes and quests to earn points!</p>
-        </div>
+        <MascotMessage mood="sleep" size={110} title="Belum ada peserta di ligamu">Selesaikan quiz atau quest untuk mulai mengumpulkan poin.</MascotMessage>
       ) : (
-        <div className="bg-card border rounded-xl overflow-hidden">
-          <div className="divide-y divide-border">
-            {leaderboard.users.map((userData, index) => {
-              const isCurrentUser = userData.user_id === user?.id;
-              const rank = index + 1;
-              let medal = null;
-              if (rank === 1) medal = '🥇';
-              else if (rank === 2) medal = '🥈';
-              else if (rank === 3) medal = '🥉';
-
-              const isTop3 = rank <= 3;
-              const isBottom3 = rank > leaderboard.totalUsers - 3 && rank <= leaderboard.totalUsers;
-
-              return (
-                <div
-                  key={userData.user_id}
-                  className={`flex items-center gap-3 px-4 py-3 transition-colors cursor-pointer hover:bg-muted/50 ${
-                    isCurrentUser ? 'bg-rose-50 dark:bg-rose-950/30' : ''
-                  }`}
-                  onClick={() => {
-                    if (!isCurrentUser && userData.username) {
-                      window.location.href = `/u/${userData.username}`;
-                    }
-                  }}
-                >
-                  <div className="w-8 text-center flex-shrink-0">
-                    {medal ? (
-                      <span className="text-xl">{medal}</span>
-                    ) : (
-                      <span className={`text-sm font-medium ${isCurrentUser ? 'text-rose-500' : 'text-muted-foreground'}`}>
-                        #{rank}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex-1 min-w-0 flex items-center gap-2">
-                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className={`font-medium truncate ${isCurrentUser ? 'text-rose-500' : ''}`}>
-                        {isCurrentUser ? `You (${userData.full_name})` : userData.full_name}
-                      </p>
-                      <p className="text-xs text-muted-foreground">@{userData.username}</p>
-                    </div>
-                  </div>
-
-                  <div className="text-right flex-shrink-0">
-                    <p className="font-bold">{userData.points}</p>
-                    <p className="text-[10px] text-muted-foreground">pts</p>
-                  </div>
-
-                  {isTop3 && rank <= 3 && (
-                    <ChevronUp className="h-4 w-4 text-emerald-500 flex-shrink-0" />
-                  )}
-                  {isBottom3 && rank > leaderboard.totalUsers - 3 && rank <= leaderboard.totalUsers && !isCurrentUser && (
-                    <ChevronDown className="h-4 w-4 text-red-500 flex-shrink-0" />
-                  )}
-                  {isCurrentUser && !isTop3 && !isBottom3 && (
-                    <Minus className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <ol className="divide-y overflow-hidden rounded-2xl border bg-card shadow-soft">
+          {leaderboard.users.map((u, i) => {
+            const me = u.user_id === user.id;
+            const rank = i + 1;
+            const top = rank <= 3;
+            const bottom = rank > total - 3 && rank <= total && total > 3;
+            const row = (
+              <div className={cn('flex items-center gap-3 px-4 py-3 transition-colors', me ? 'bg-accent' : 'hover:bg-muted/50')}>
+                <span className="w-8 shrink-0 text-center">{MEDALS[i] ? <span className="text-xl">{MEDALS[i]}</span> : <span className={cn('text-sm font-bold', me ? 'text-primary' : 'text-muted-foreground')}>#{rank}</span>}</span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted"><User className="h-4 w-4 text-muted-foreground" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn('block truncate font-bold', me && 'text-primary')}>{me ? `Kamu (${u.full_name})` : u.full_name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">@{u.username}</span>
+                </span>
+                <span className="text-right"><span className="block font-heading font-extrabold">{u.points}</span><span className="text-[10px] text-muted-foreground">poin</span></span>
+                {top ? <ChevronUp className="h-4 w-4 shrink-0 text-success" /> : bottom && !me ? <ChevronDown className="h-4 w-4 shrink-0 text-destructive" /> : me ? <Minus className="h-4 w-4 shrink-0 text-muted-foreground" /> : <span className="w-4" />}
+              </div>
+            );
+            return <li key={u.user_id}>{me || !u.username ? row : <Link to={`/u/${u.username}`}>{row}</Link>}</li>;
+          })}
+        </ol>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
-        <div className="flex items-center gap-1">
-          <ChevronUp className="h-3 w-3 text-emerald-500" />
-          <span>Promotion zone (Top 3)</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <ChevronDown className="h-3 w-3 text-red-500" />
-          <span>Demotion zone (Bottom 3)</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="h-3 w-3 rounded bg-rose-100 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800" />
-          <span>You</span>
-        </div>
-      </div>
-
-      <div className="mt-6 bg-muted/30 border rounded-xl p-4">
-        <p className="font-medium text-sm mb-1">How it works</p>
-        <ul className="text-xs text-muted-foreground space-y-1">
-          <li>• Top 3 in each group move up a league</li>
-          <li>• Bottom 3 move down a league</li>
-          <li>• New users start in Silver league</li>
+      <div className="rounded-2xl border bg-card p-4 text-sm">
+        <p className="mb-1 font-bold">Cara kerja liga</p>
+        <ul className="space-y-1 text-xs text-muted-foreground">
+          <li>• 3 teratas di tiap grup naik satu liga (<ChevronUp className="inline h-3 w-3 text-success" />)</li>
+          <li>• 3 terbawah turun satu liga (<ChevronDown className="inline h-3 w-3 text-destructive" />)</li>
+          <li>• Pemain baru mulai di liga Silver</li>
+          <li>• Poin quest dikali 5, jadi main quest tiap hari paling cepat menaikkan peringkat</li>
         </ul>
       </div>
     </div>

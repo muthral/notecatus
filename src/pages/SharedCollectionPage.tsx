@@ -1,109 +1,95 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookmarkPlus, Eye } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Check, ChevronRight, FolderOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
+import { useNotebooks } from '@/contexts/NotebooksContext';
+import { usePremiumModal } from '@/contexts/PremiumContext';
+import { useToast } from '@/components/ui/toast';
 import { notebookRepository } from '@/services/notebookRepository';
-import NotebookEditor from '@/components/editor/NotebookEditor';
 import { getCollectionByShareId } from '@/services/collection';
-import { supabase } from '@/lib/supabase';
 import { getProfileByUserId } from '@/services/profile';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
+import { supabase } from '@/lib/supabase';
+import NotebookViewer from '@/components/NotebookViewer';
+import { LoadingCat, MascotMessage } from '@/components/brand/Illustrations';
 import type { Collection, Notebook } from '@/types';
 
-interface SharedCollectionPageProps {
-  shareId: string;
-  onClose: () => void;
-  onBack: () => void;
-}
+interface Props { shareId: string; onClose: () => void; onBack: () => void }
 
-export default function SharedCollectionPage({ shareId, onClose, onBack }: SharedCollectionPageProps) {
-  const { user } = useAuth();
+export default function SharedCollectionPage({ shareId, onBack }: Props) {
+  const { user, openAuth } = useAuth();
+  const { notebooks: mine } = useNotebooks();
+  const { openPremium } = usePremiumModal();
+  const toast = useToast();
   const [collection, setCollection] = useState<Collection | null>(null);
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [selectedNotebook, setSelectedNotebook] = useState<Notebook | null>(null);
-  const [originUsername, setOriginUsername] = useState<string | null>(null);
-
-  const isCopiedNotebook = !!selectedNotebook?.origin_notebook_id;
+  const [open, setOpen] = useState<Notebook | null>(null);
+  const [origin, setOrigin] = useState<string | null>(null);
 
   useEffect(() => {
-    getCollectionByShareId(shareId).then(data => {
-      if (data) { setCollection(data.collection); setNotebooks(data.notebooks); }
-    }).finally(() => setLoading(false));
+    getCollectionByShareId(shareId).then((d) => { if (d) { setCollection(d.collection); setNotebooks(d.notebooks); } }).finally(() => setLoading(false));
   }, [shareId]);
 
-  const handleSaveAll = async () => {
-    if (!user) return; setSaving(true);
+  const saveAll = async () => {
+    if (!user) { openAuth('Masuk untuk menyimpan koleksi ini ke akunmu.'); return; }
+    if (!user.is_premium && mine.length + notebooks.length > 50) { openPremium(); return; }
+    setSaving(true);
     try {
-      const { data: newCol } = await supabase.from('collections').insert({ user_id: user.id, name: `${collection?.name || 'Shared'} (from share)` }).select().single();
-      if (!newCol) return;
+      const { data: col, error } = await supabase.from('collections').insert({ user_id: user.id, name: `${collection?.name || 'Koleksi'} (dari tautan)` }).select().single();
+      if (error || !col) throw error;
+      const created: string[] = [];
       for (const nb of notebooks) {
-        const newNb = await notebookRepository.createWithContent(user.id, {
+        const n = await notebookRepository.createWithContent(user.id, {
           title: nb.title, mode: nb.mode, content: nb.content,
           sourceLang: nb.sourceLang || 'en-US', targetLang: nb.targetLang || 'id-ID', globalLang: nb.globalLang || 'en-US',
-          origin_user_id: nb.origin_user_id ?? nb.user_id,
-          origin_notebook_id: nb.origin_notebook_id ?? nb.id,
+          origin_user_id: nb.origin_user_id ?? nb.user_id, origin_notebook_id: nb.origin_notebook_id ?? nb.id,
         });
-        await supabase.from('collection_notebooks').insert({ collection_id: newCol.id, notebook_id: newNb.id });
+        created.push(n.id);
       }
+      if (created.length) await supabase.from('collection_notebooks').insert(created.map((id) => ({ collection_id: col.id, notebook_id: id })));
       setSaved(true);
-    } catch (err) { console.error('Save collection failed:', err); }
+      toast('Koleksi tersimpan di akunmu');
+    } catch (e) { console.error(e); toast('Gagal menyimpan koleksi', 'error'); }
     finally { setSaving(false); }
   };
 
-  const handleBack = () => { window.history.replaceState({}, '', '/'); onBack(); };
+  const openOne = async (nb: Notebook) => {
+    setOpen(nb);
+    setOrigin(nb.origin_notebook_id && nb.origin_user_id ? (await getProfileByUserId(nb.origin_user_id))?.username || null : null);
+  };
 
-  if (loading) return <div className="text-center py-8 text-muted-foreground">Loading...</div>;
-  if (!collection) return <div className="text-center py-8 space-y-4"><p className="text-muted-foreground">Collection not found.</p><Button variant="outline" onClick={handleBack}>Go back</Button></div>;
-
-  if (selectedNotebook) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setSelectedNotebook(null)}><ArrowLeft className="h-5 w-5" /></Button>
-          <div>
-            <h2 className="text-xl font-bold">{selectedNotebook.title}</h2>
-            <p className="text-xs text-muted-foreground">{selectedNotebook.mode === 'focus' ? 'Focus' : selectedNotebook.mode === 'translate' ? 'Translate' : 'Custom'} • {parseAudioBlocks(selectedNotebook.content).length} words</p>
-          </div>
-        </div>
-        <NotebookEditor content={selectedNotebook.content} editable={false} onChange={() => {}} />
-        {isCopiedNotebook && originUsername && (
-          <div className="mt-3 text-xs text-muted-foreground">
-            <button onClick={() => { window.location.href = `/u/${originUsername}`; }} className="hover:underline">Copied from @{originUsername}</button>
-          </div>
-        )}
-        <div className="flex justify-end"><Button variant="outline" onClick={() => setSelectedNotebook(null)}>Back to Collection</Button></div>
-      </div>
-    );
-  }
+  if (loading) return <LoadingCat label="Membuka koleksi…" />;
+  if (!collection) return <MascotMessage mood="oops" title="Koleksi tidak ditemukan" action={<Button className="h-10" onClick={onBack}>Ke catatanku</Button>}>Tautan ini sudah tidak dibagikan atau salah ketik.</MascotMessage>;
+  if (open) return <NotebookViewer notebook={open} originUsername={origin} onBack={() => setOpen(null)} backLabel="Kembali ke koleksi" />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={handleBack}><ArrowLeft className="h-5 w-5" /></Button>
-          <div><h2 className="text-xl font-bold">{collection.name}</h2><p className="text-xs text-muted-foreground">{notebooks.length} notebooks</p></div>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex items-start gap-2">
+        <Button variant="ghost" size="icon-lg" onClick={onBack} aria-label="Ke catatanku"><ArrowLeft className="h-5 w-5" /></Button>
+        <div className="min-w-0 flex-1">
+          <h1 className="flex items-center gap-2 break-words font-heading text-2xl font-extrabold"><FolderOpen className="h-6 w-6 shrink-0 text-primary" />{collection.name}</h1>
+          <p className="text-xs text-muted-foreground">{notebooks.length} catatan · koleksi yang dibagikan</p>
         </div>
-        {user && !saved && <Button onClick={handleSaveAll} disabled={saving}><BookmarkPlus className="h-4 w-4 mr-1" /> {saving ? 'Saving...' : 'Save All to Library'}</Button>}
-        {saved && <span className="text-sm text-emerald-600 font-medium">✓ Saved to Library</span>}
       </div>
-      <div className="space-y-2">
-        {notebooks.length === 0 ? <p className="text-muted-foreground text-center py-8">No notebooks in this collection.</p> : notebooks.map((nb) => (
-          <div key={nb.id} className="p-3 border rounded-lg hover:bg-muted/30 transition-colors cursor-pointer flex items-center justify-between"
-            onClick={async () => {
-              setSelectedNotebook(nb);
-              if (nb.origin_notebook_id && nb.origin_user_id) {
-                const profile = await getProfileByUserId(nb.origin_user_id);
-                setOriginUsername(profile?.username || null);
-              } else { setOriginUsername(null); }
-            }}>
-            <div><p className="font-medium">{nb.title}</p><p className="text-xs text-muted-foreground">{nb.mode === 'focus' ? 'Focus' : nb.mode === 'translate' ? 'Translate' : 'Custom'} • {parseAudioBlocks(nb.content).length} words</p></div>
-            <Button variant="ghost" size="sm" className="flex-shrink-0"><Eye className="h-4 w-4" /></Button>
-          </div>
+      {saved ? (
+        <span className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-success/15 px-4 text-sm font-bold text-success"><Check className="h-4 w-4" /> Tersimpan di akunmu</span>
+      ) : (
+        <Button className="h-11 gap-2 px-5 font-bold shadow-soft" onClick={saveAll} disabled={saving || !notebooks.length}><BookmarkPlus className="h-5 w-5" /> {saving ? 'Menyimpan…' : user ? 'Simpan semua ke akunku' : 'Masuk untuk menyimpan'}</Button>
+      )}
+      <ul className="space-y-2">
+        {notebooks.length === 0 && <li className="py-8 text-center text-muted-foreground">Koleksi ini masih kosong.</li>}
+        {notebooks.map((nb) => (
+          <li key={nb.id}>
+            <button onClick={() => openOne(nb)} className="flex w-full items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-left shadow-soft transition hover:border-primary/50">
+              <span className="min-w-0"><span className="block truncate font-heading text-base font-extrabold">{nb.title}</span><span className="text-xs text-muted-foreground">{parseAudioBlocks(nb.content).length} kata</span></span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

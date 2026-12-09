@@ -5,41 +5,31 @@ export interface AudioWord {
   lang?: string;
 }
 
+/** Kata diputar sesuai urutan di dokumen (pasangan kata→arti otomatis bergantian, tidak bisa tergeser). */
 export function parseAudioBlocks(content: any): AudioWord[] {
-  if (!content || !content.content) return [];
-
-  const words: AudioWord[] = [];
-  const translations: AudioWord[] = [];
-
-  function traverse(node: any) {
+  const out: AudioWord[] = [];
+  const walk = (node: any) => {
+    if (!node) return;
     if (node.type === 'audioBlock') {
-      const word = node.attrs?.word || '';
-      const lang = node.attrs?.lang || '';
-      const type = node.attrs?.audioType || 'vocabulary';
-
-      if (word.trim()) {
-        const audioWord: AudioWord = { word: word.trim(), lang: lang || undefined };
-        if (type === 'translation') {
-          translations.push(audioWord);
-        } else {
-          words.push(audioWord);
-        }
-      }
+      const word = (node.attrs?.word || '').trim();
+      if (word) out.push({ word, lang: node.attrs?.lang || undefined });
     }
-    if (node.content) {
-      node.content.forEach(traverse);
-    }
-  }
-
-  traverse(content);
-
-  // Interleave untuk mode translate
-  const result: AudioWord[] = [];
-  const max = Math.max(words.length, translations.length);
-  for (let i = 0; i < max; i++) {
-    if (words[i]) result.push(words[i]);
-    if (translations[i]) result.push(translations[i]);
-  }
-
-  return result.length > 0 ? result : words;
+    node.content?.forEach(walk);
+  };
+  walk(content);
+  return out;
 }
+
+/** Jumlah blok yang dijadikan soal quiz: kata (vocabulary) dan blok bebas (custom); terjemahan hanya jadi petunjuk. */
+export function countQuestions(content: any): number {
+  let n = 0;
+  const walk = (node: any) => {
+    if (!node) return;
+    if (node.type === 'audioBlock' && node.attrs?.audioType !== 'translation' && (node.attrs?.word || '').trim()) n++;
+    node.content?.forEach(walk);
+  };
+  walk(content);
+  return n;
+}
+
+export const MIN_QUIZ_QUESTIONS = 5;

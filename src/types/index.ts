@@ -13,21 +13,6 @@ export interface PlaybackSettings {
   repeatEach: number;
 }
 
-export interface UseSpeechPlayerReturn {
-  play: () => void;
-  pause: () => void;
-  resume: () => void;
-  stop: () => void;
-  next: () => void;
-  previous: () => void;
-  currentIndex: number;
-  currentWord: string | null;
-  status: PlaybackStatus;
-  settings: PlaybackSettings;
-  updateSettings: (newSettings: Partial<PlaybackSettings>) => void;
-  sleepRemaining: number;
-}
-
 export interface UseWakeLockReturn {
   isActive: boolean;
   isSupported: boolean;
@@ -59,14 +44,6 @@ export interface Notebook {
   updated_at: string;
   origin_user_id?: string | null;
   origin_notebook_id?: string | null;
-}
-
-export interface Collection {
-  id: string;
-  user_id: string;
-  name: string;
-  created_at: string;
-  notebook_count?: number;
 }
 
 export interface Subscription {

@@ -1,6 +1,6 @@
 export default function DataDeletionPolicy() {
   return (
-    <div className="min-h-screen bg-background p-6 max-w-3xl mx-auto">
+    <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-bold mb-4">Data Deletion Policy</h1>
 
       <div className="space-y-4 text-muted-foreground">
@@ -34,7 +34,7 @@ export default function DataDeletionPolicy() {
         <h2 className="text-lg font-semibold text-foreground">Account Deletion</h2>
         <p>
           To delete your entire account and all associated data, please visit our
-          <a href="/delete-account" className="text-rose-500 hover:underline ml-1">
+          <a href="/delete-account" className="text-primary hover:underline ml-1">
             Account Deletion page
           </a>.
         </p>
@@ -42,7 +42,7 @@ export default function DataDeletionPolicy() {
         <h2 className="text-lg font-semibold text-foreground">Contact Us</h2>
         <p>
           If you have any questions about data deletion, contact us at:
-          <a href="mailto:support@vokaloop.com" className="text-rose-500 hover:underline ml-1">
+          <a href="mailto:support@vokaloop.com" className="text-primary hover:underline ml-1">
             support@vokaloop.com
           </a>
         </p>

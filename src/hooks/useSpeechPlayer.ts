@@ -1,13 +1,20 @@
 // src/hooks/useSpeechPlayer.ts
-import { useState, useRef, useEffect, useCallback } from 'react';
-import type { PlaybackStatus, PlaybackSettings, UseSpeechPlayerReturn } from '@/types';
+// Pemutar kosakata berbasis Web Speech API.
+// Ditulis ulang: tanpa closure basi, setiap putaran punya "session" sehingga callback lama diabaikan,
+// pause = berhenti di kata yang sama (lebih andal di Android/Chrome daripada speechSynthesis.pause()).
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { PlaybackSettings, PlaybackStatus } from '@/types';
 
-interface AudioWord {
+export interface PlayerWord {
   word: string;
   lang?: string;
 }
 
-const DEFAULT_SETTINGS: PlaybackSettings = {
+const SETTINGS_KEY = 'vokaloop-player-settings';
+const PLAY_TIME_KEY = 'vokaloop-play-time';
+export const FREE_DAILY_PLAY_SECONDS = 3600;
+
+export const DEFAULT_SETTINGS: PlaybackSettings = {
   rate: 1,
   pauseDuration: 1000,
   voiceURI: null,
@@ -18,314 +25,269 @@ const DEFAULT_SETTINGS: PlaybackSettings = {
   repeatEach: 1,
 };
 
-interface SpeechRef {
-  isSpeaking: boolean;
-  timeoutId: number | null;
-  currentIndex: number;
-  repeatCount: number;
-}
-
-function shuffleArray<T>(arr: T[]): T[] {
-  const shuffled = [...arr];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-}
-
-const PLAY_TIME_KEY = 'vokaloop-play-time';
-function getTodayKey(): string {
-  return new Date().toISOString().split('T')[0];
-}
-function getPlayTime(): number {
+function loadSettings(): PlaybackSettings {
   try {
-    const data = JSON.parse(localStorage.getItem(PLAY_TIME_KEY) || '{}');
-    return data[getTodayKey()] || 0;
-  } catch { return 0; }
-}
-function addPlayTime(seconds: number): number {
-  const today = getTodayKey();
-  const data = JSON.parse(localStorage.getItem(PLAY_TIME_KEY) || '{}');
-  data[today] = (data[today] || 0) + seconds;
-  localStorage.setItem(PLAY_TIME_KEY, JSON.stringify(data));
-  return data[today];
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
 }
 
-export function useSpeechPlayer(
-  wordsInput: string[] | AudioWord[],
-  initialSettings: Partial<PlaybackSettings> = {}
-): UseSpeechPlayerReturn & { totalPlayTime: number; onPlayTimeLimit: () => void } {
-  const words: AudioWord[] = wordsInput.map((w) =>
-    typeof w === 'string' ? { word: w } : w
-  );
+const todayKey = () => new Date().toLocaleDateString('en-CA');
+
+function readPlayTime(): number {
+  try {
+    return JSON.parse(localStorage.getItem(PLAY_TIME_KEY) || '{}')[todayKey()] || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writePlayTime(seconds: number) {
+  try {
+    // hanya simpan hari ini (data lama tidak berguna)
+    localStorage.setItem(PLAY_TIME_KEY, JSON.stringify({ [todayKey()]: seconds }));
+  } catch { /* ignore */ }
+}
+
+function shuffled(n: number): number[] {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+interface Options {
+  isPremium: boolean;
+  onLimitReached?: () => void;
+}
+
+export function useSpeechPlayer(words: PlayerWord[], { isPremium, onLimitReached }: Options) {
+  const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   const [status, setStatus] = useState<PlaybackStatus>('idle');
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [settings, setSettings] = useState<PlaybackSettings>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...initialSettings,
-  }));
+  const [position, setPosition] = useState(0);
+  const [order, setOrder] = useState<number[]>([]);
+  const [rawSettings, setRawSettings] = useState<PlaybackSettings>(loadSettings);
   const [sleepRemaining, setSleepRemaining] = useState(0);
-  const [shuffledWords, setShuffledWords] = useState<AudioWord[]>([]);
-  const [totalPlayTime, setTotalPlayTime] = useState(getPlayTime());
-
-  const wordsRef = useRef(words);
-  const statusRef = useRef(status);
-  const settingsRef = useRef(settings);
-  const speechRef = useRef<SpeechRef>({
-    isSpeaking: false,
-    timeoutId: null,
-    currentIndex: 0,
-    repeatCount: 0,
-  });
-  const sleepTimerRef = useRef<number | null>(null);
-  const playStartRef = useRef<number | null>(null);
-  const playTimeIntervalRef = useRef<number | null>(null);
-  const totalPlayTimeRef = useRef(getPlayTime());
-
-  const effectiveWords = settings.shuffle ? shuffledWords : words;
-  wordsRef.current = effectiveWords;
-  statusRef.current = status;
-  settingsRef.current = settings;
-  speechRef.current.currentIndex = currentIndex;
-
+  const [totalPlayTime, setTotalPlayTime] = useState(readPlayTime);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
 
-  useEffect(() => {
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    const updateVoices = () => setVoices(synth.getVoices());
-    updateVoices();
-    synth.addEventListener('voiceschanged', updateVoices);
-    return () => synth.removeEventListener('voiceschanged', updateVoices);
+  // Fitur premium dipaksa mati untuk akun gratis (tidak peduli isi localStorage).
+  const settings = useMemo<PlaybackSettings>(
+    () => (isPremium ? rawSettings : { ...rawSettings, rate: Math.min(rawSettings.rate, 1), shuffle: false, sleepTimer: 0, repeatEach: 1 }),
+    [rawSettings, isPremium]
+  );
+
+  const eng = useRef({
+    words, settings, order: [] as number[], pos: 0, repeat: 0, session: 0, timer: 0 as number | undefined,
+    status: 'idle' as PlaybackStatus, voices: [] as SpeechSynthesisVoice[], isPremium, onLimitReached,
+  });
+  // Sinkronkan nilai terbaru ke ref (sebelum paint, sebelum event apa pun sempat terjadi).
+  useLayoutEffect(() => {
+    eng.current.words = words;
+    eng.current.settings = settings;
+    eng.current.voices = voices;
+    eng.current.isPremium = isPremium;
+    eng.current.onLimitReached = onLimitReached;
+  });
+  const speakRef = useRef<(pos: number) => void>(() => {});
+
+  const setStat = (s: PlaybackStatus) => { eng.current.status = s; setStatus(s); };
+
+  const cancelAll = useCallback(() => {
+    const e = eng.current;
+    e.session++;
+    if (e.timer) { clearTimeout(e.timer); e.timer = undefined; }
+    if (supported) window.speechSynthesis.cancel();
+  }, [supported]);
+
+  const buildOrder = useCallback(() => {
+    const e = eng.current;
+    const o = e.settings.shuffle ? shuffled(e.words.length) : Array.from({ length: e.words.length }, (_, i) => i);
+    e.order = o;
+    setOrder(o);
   }, []);
 
-  // Gunakan wordsKey dari wordsInput (props asli), bukan words (hasil map)
-  const wordsKey = JSON.stringify(wordsInput);
+  const stopInternal = useCallback((resetPos = true) => {
+    cancelAll();
+    eng.current.repeat = 0;
+    if (resetPos) { eng.current.pos = 0; setPosition(0); }
+    setStat('idle');
+  }, [cancelAll]);
 
-  useEffect(() => {
-    if (settings.shuffle && words.length > 0) {
-      setShuffledWords(shuffleArray(words));
-    } else {
-      setShuffledWords(words);
-    }
-  }, [settings.shuffle, wordsKey]);
+  const speakAt = useCallback((pos: number) => {
+    const e = eng.current;
+    const item = e.words[e.order[pos]];
+    if (!item) { stopInternal(); return; }
+    e.pos = pos;
+    setPosition(pos);
 
-  const prevWordsJSON = useRef<string>('');
+    const session = ++e.session;
+    const u = new SpeechSynthesisUtterance(item.word);
+    const lang = item.lang || e.settings.lang;
+    u.lang = lang;
+    u.rate = e.settings.rate;
+    const voice = e.voices.find((v) => v.voiceURI === e.settings.voiceURI);
+    if (voice && voice.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) u.voice = voice;
 
-  useEffect(() => {
-    if (wordsKey !== prevWordsJSON.current) {
-      prevWordsJSON.current = wordsKey;
-      stopPlayback(true);
-    }
-  }, [wordsKey]);
-
-  useEffect(() => {
-    return () => {
-      clearTimers();
-      cancelSpeech();
-      if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
-      if (playTimeIntervalRef.current) clearInterval(playTimeIntervalRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (status === 'playing') {
-      playStartRef.current = Date.now();
-      playTimeIntervalRef.current = window.setInterval(() => {
-        if (playStartRef.current) {
-          totalPlayTimeRef.current = addPlayTime(1);
-          setTotalPlayTime(totalPlayTimeRef.current);
-        }
-      }, 1000);
-    } else {
-      playStartRef.current = null;
-      if (playTimeIntervalRef.current) {
-        clearInterval(playTimeIntervalRef.current);
-        playTimeIntervalRef.current = null;
-      }
-    }
-  }, [status]);
-
-  useEffect(() => {
-    if (status === 'playing' && settings.sleepTimer > 0) {
-      const endTime = Date.now() + settings.sleepTimer * 60 * 1000;
-      sleepTimerRef.current = window.setInterval(() => {
-        const remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
-        setSleepRemaining(remaining);
-        if (remaining <= 0) stopPlayback();
-      }, 1000);
-    } else {
-      if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
-      setSleepRemaining(0);
-    }
-    return () => {
-      if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
-    };
-  }, [status, settings.sleepTimer]);
-
-  const clearTimers = () => {
-    if (speechRef.current.timeoutId !== null) {
-      clearTimeout(speechRef.current.timeoutId);
-      speechRef.current.timeoutId = null;
-    }
-  };
-
-  const cancelSpeech = () => {
-    window.speechSynthesis?.cancel();
-    speechRef.current.isSpeaking = false;
-  };
-
-  const speakWord = (index: number) => {
-    const wordList = effectiveWords;
-    const item = wordList[index];
-    if (!item) { stopPlayback(); return; }
-
-    const utterance = new SpeechSynthesisUtterance(item.word);
-    utterance.rate = settingsRef.current.rate;
-    utterance.lang = item.lang || settingsRef.current.lang;
-    const voice = voices.find((v) => v.voiceURI === settingsRef.current.voiceURI) ?? null;
-    if (voice) utterance.voice = voice;
-
-    utterance.onend = () => {
-      speechRef.current.isSpeaking = false;
-      if (statusRef.current !== 'playing') return;
-
-      speechRef.current.repeatCount++;
-      if (speechRef.current.repeatCount < (settingsRef.current.repeatEach || 1)) {
-        speechRef.current.timeoutId = window.setTimeout(() => {
-          speechRef.current.timeoutId = null;
-          speakWord(index);
-        }, settingsRef.current.pauseDuration);
-        return;
-      }
-
-      speechRef.current.repeatCount = 0;
-      speechRef.current.timeoutId = window.setTimeout(() => {
-        speechRef.current.timeoutId = null;
-        if (statusRef.current !== 'playing') return;
-        advanceToNext();
-      }, settingsRef.current.pauseDuration);
+    const after = (fn: () => void) => {
+      e.timer = window.setTimeout(() => { e.timer = undefined; if (e.session === session && e.status === 'playing') fn(); }, e.settings.pauseDuration);
     };
 
-    utterance.onerror = (event) => {
-      speechRef.current.isSpeaking = false;
-      if (event.error !== 'interrupted') stopPlayback();
+    u.onend = () => {
+      if (e.session !== session || e.status !== 'playing') return;
+      e.repeat++;
+      if (e.repeat < (e.settings.repeatEach || 1)) { after(() => speakRef.current(pos)); return; }
+      e.repeat = 0;
+      after(() => {
+        const nextPos = pos + 1;
+        if (nextPos < e.order.length) { speakRef.current(nextPos); return; }
+        if (!e.settings.loop) { stopInternal(); return; }
+        if (e.settings.shuffle) buildOrder();
+        speakRef.current(0);
+      });
     };
+    u.onerror = (ev) => {
+      if (e.session !== session) return;
+      if (ev.error === 'interrupted' || ev.error === 'canceled') return;
+      stopInternal(false);
+    };
+    window.speechSynthesis.speak(u);
+  }, [buildOrder, stopInternal]);
+  useLayoutEffect(() => { speakRef.current = speakAt; }, [speakAt]);
 
-    speechRef.current.isSpeaking = true;
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const advanceToNext = () => {
-    const wordList = effectiveWords;
-    const nextIndex = speechRef.current.currentIndex + 1;
-    const total = wordList.length;
-
-    if (total === 0) { stopPlayback(); return; }
-
-    if (nextIndex >= total) {
-      if (settingsRef.current.loop) {
-        if (settingsRef.current.shuffle) setShuffledWords(shuffleArray(words));
-        setCurrentIndex(0);
-        speakWord(0);
-      } else {
-        stopPlayback();
-      }
-    } else {
-      setCurrentIndex(nextIndex);
-      speakWord(nextIndex);
-    }
-  };
-
-  const stopPlayback = (keepIndex = false) => {
-    clearTimers();
-    cancelSpeech();
-    setStatus('idle');
-    if (!keepIndex) {
-      setCurrentIndex(0);
-      speechRef.current.repeatCount = 0;
-    }
-  };
+  /** Mulai bicara di posisi tertentu (jeda singkat agar cancel() sebelumnya tuntas — quirk Chrome). */
+  const startAt = useCallback((pos: number) => {
+    const e = eng.current;
+    if (!supported || e.words.length === 0) return;
+    if (!e.isPremium && readPlayTime() >= FREE_DAILY_PLAY_SECONDS) { e.onLimitReached?.(); return; }
+    cancelAll();
+    e.repeat = 0;
+    setStat('playing');
+    const session = e.session;
+    e.timer = window.setTimeout(() => { e.timer = undefined; if (e.session === session) speakAt(pos); }, 40);
+  }, [cancelAll, speakAt, supported]);
 
   const play = useCallback(() => {
-    const wordList = settingsRef.current.shuffle ? shuffledWords : words;
-    if (wordList.length === 0) return;
-    clearTimers();
-    cancelSpeech();
-    speechRef.current.currentIndex = 0;
-    speechRef.current.repeatCount = 0;
-    setStatus('playing');
-    setCurrentIndex(0);
-    setTimeout(() => speakWord(0), 50);
-  }, [words, shuffledWords, settings.shuffle]);
+    buildOrder();
+    startAt(0);
+  }, [buildOrder, startAt]);
 
   const pause = useCallback(() => {
-    if (statusRef.current !== 'playing') return;
-    clearTimers();
-    window.speechSynthesis?.pause();
-    setStatus('paused');
-  }, []);
+    if (eng.current.status !== 'playing') return;
+    cancelAll();
+    setStat('paused');
+  }, [cancelAll]);
 
   const resume = useCallback(() => {
-    if (statusRef.current !== 'paused') return;
-    setStatus('playing');
-    window.speechSynthesis?.resume();
-    if (!speechRef.current.isSpeaking) {
-      clearTimers();
-      speechRef.current.timeoutId = window.setTimeout(() => {
-        speechRef.current.timeoutId = null;
-        if (statusRef.current !== 'playing') return;
-        advanceToNext();
-      }, settingsRef.current.pauseDuration);
-    }
-  }, []);
+    if (eng.current.status !== 'paused') return;
+    startAt(eng.current.pos);
+  }, [startAt]);
 
-  const stop = useCallback(() => stopPlayback(), []);
+  const stop = useCallback(() => stopInternal(), [stopInternal]);
 
   const next = useCallback(() => {
-    const wordList = effectiveWords;
-    if (wordList.length === 0) return;
-    clearTimers();
-    cancelSpeech();
-    speechRef.current.repeatCount = 0;
-    const idx = speechRef.current.currentIndex;
-    const nextIdx = idx + 1;
-    const total = wordList.length;
-    let target = nextIdx >= total ? (settingsRef.current.loop ? 0 : -1) : nextIdx;
-    if (target === -1) { stopPlayback(); return; }
-    setCurrentIndex(target);
-    setStatus('playing');
-    setTimeout(() => speakWord(target), 50);
-  }, [effectiveWords, settings.shuffle]);
+    const e = eng.current;
+    if (!e.words.length) return;
+    if (e.order.length !== e.words.length) buildOrder();
+    let p = e.pos + 1;
+    if (p >= e.order.length) { if (!e.settings.loop && e.status !== 'idle') { stopInternal(); return; } p = 0; }
+    setPosition(p); e.pos = p;
+    if (e.status === 'idle') { startAt(p); return; }
+    if (e.status === 'paused') { setStat('paused'); return; }
+    startAt(p);
+  }, [buildOrder, startAt, stopInternal]);
 
   const previous = useCallback(() => {
-    const wordList = effectiveWords;
-    if (wordList.length === 0) return;
-    clearTimers();
-    cancelSpeech();
-    speechRef.current.repeatCount = 0;
-    const idx = speechRef.current.currentIndex;
-    let target = idx - 1 < 0 ? (settingsRef.current.loop ? wordList.length - 1 : 0) : idx - 1;
-    setCurrentIndex(target);
-    setStatus('playing');
-    setTimeout(() => speakWord(target), 50);
-  }, [effectiveWords, settings.shuffle]);
+    const e = eng.current;
+    if (!e.words.length) return;
+    if (e.order.length !== e.words.length) buildOrder();
+    const p = e.pos - 1 < 0 ? (e.settings.loop ? e.order.length - 1 : 0) : e.pos - 1;
+    setPosition(p); e.pos = p;
+    if (e.status === 'paused') return;
+    startAt(p);
+  }, [buildOrder, startAt]);
 
-  const updateSettings = useCallback((newSettings: Partial<PlaybackSettings>) => {
-    setSettings((prev) => ({ ...prev, ...newSettings }));
+  /** Lompat ke kata tertentu (berdasarkan indeks di daftar asli). */
+  const jumpTo = useCallback((wordIndex: number) => {
+    const e = eng.current;
+    if (e.order.length !== e.words.length) buildOrder();
+    const p = Math.max(0, e.order.indexOf(wordIndex));
+    e.pos = p; setPosition(p);
+    startAt(p);
+  }, [buildOrder, startAt]);
+
+  const updateSettings = useCallback((patch: Partial<PlaybackSettings>) => {
+    setRawSettings((prev) => {
+      const next = { ...prev, ...patch };
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
   }, []);
 
-  const onPlayTimeLimit = useCallback(() => {}, []);
+  // Daftar kata berubah → hentikan & susun ulang.
+  const wordsKey = useMemo(() => words.map((w) => `${w.lang ?? ''}|${w.word}`).join('\n'), [words]);
+  useEffect(() => {
+    stopInternal();
+    const o = Array.from({ length: words.length }, (_, i) => i);
+    eng.current.order = o;
+    setOrder(o);
+  }, [wordsKey]);
 
-  const wordList = effectiveWords;
-  const currentWord = wordList.length > 0 && status !== 'idle' ? wordList[currentIndex]?.word ?? null : null;
+  // Suara tersedia
+  useEffect(() => {
+    if (!supported) return;
+    const synth = window.speechSynthesis;
+    const update = () => setVoices(synth.getVoices());
+    update();
+    synth.addEventListener('voiceschanged', update);
+    return () => synth.removeEventListener('voiceschanged', update);
+  }, [supported]);
+
+  // Pencatat durasi main + batas harian (akun gratis) + sleep timer
+  useEffect(() => {
+    if (status !== 'playing') return;
+    let last = Date.now();
+    let acc = 0;
+    let sleepLeft = eng.current.settings.sleepTimer > 0 ? eng.current.settings.sleepTimer * 60 : 0;
+    if (sleepLeft) setSleepRemaining(sleepLeft);
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const dt = (now - last) / 1000;
+      last = now;
+      acc += dt;
+      if (acc >= 1) {
+        const whole = Math.floor(acc);
+        acc -= whole;
+        const total = readPlayTime() + whole;
+        writePlayTime(total);
+        setTotalPlayTime(total);
+        if (!eng.current.isPremium && total >= FREE_DAILY_PLAY_SECONDS) {
+          stopInternal(false);
+          eng.current.onLimitReached?.();
+          return;
+        }
+      }
+      if (sleepLeft) {
+        sleepLeft = Math.max(0, sleepLeft - dt);
+        setSleepRemaining(Math.ceil(sleepLeft));
+        if (sleepLeft <= 0) { stopInternal(); setSleepRemaining(0); }
+      }
+    }, 500);
+    return () => { clearInterval(id); if (!sleepLeft) setSleepRemaining(0); };
+  }, [status, stopInternal]);
+
+  useEffect(() => () => { cancelAll(); }, [cancelAll]);
+
+  const currentWordIndex = order.length ? order[position] ?? 0 : 0;
+  const current = status !== 'idle' ? words[currentWordIndex] ?? null : null;
 
   return {
-    play, pause, resume, stop, next, previous,
-    currentIndex, currentWord, status, settings,
-    updateSettings, sleepRemaining,
-    totalPlayTime, onPlayTimeLimit,
+    supported, status, settings, updateSettings, voices, sleepRemaining, totalPlayTime,
+    position, total: words.length, currentWordIndex, currentWord: current?.word ?? null, currentLang: current?.lang,
+    play, pause, resume, stop, next, previous, jumpTo,
   };
 }

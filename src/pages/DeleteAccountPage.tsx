@@ -88,7 +88,7 @@ export default function DeleteAccountPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+      <div className="flex min-h-[70vh] items-center justify-center">
         <div className="max-w-md w-full bg-card rounded-lg border p-6 text-center space-y-4">
           <Trash2 className="h-12 w-12 text-muted-foreground mx-auto" />
           <h1 className="text-xl font-bold">Delete Account</h1>
@@ -101,9 +101,9 @@ export default function DeleteAccountPage() {
 
   if (step === 'done') {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+      <div className="flex min-h-[70vh] items-center justify-center">
         <div className="max-w-md w-full bg-card rounded-lg border p-6 text-center space-y-4">
-          <CheckCircle className="h-12 w-12 text-emerald-500 mx-auto" />
+          <CheckCircle className="h-12 w-12 text-success mx-auto" />
           <h1 className="text-xl font-bold">Request Submitted</h1>
           <p className="text-muted-foreground">
             Your account deletion request has been received. We will process it within 7 days.
@@ -120,19 +120,19 @@ export default function DeleteAccountPage() {
 
   if (step === 'confirm') {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+      <div className="flex min-h-[70vh] items-center justify-center">
         <div className="max-w-md w-full bg-card rounded-lg border p-6 space-y-4">
           <div className="text-center">
-            <Trash2 className="h-12 w-12 text-rose-500 mx-auto" />
+            <Trash2 className="h-12 w-12 text-primary mx-auto" />
             <h1 className="text-xl font-bold mt-2">Confirm Account Deletion</h1>
             <p className="text-sm text-muted-foreground mt-1">
               This action cannot be undone. All your data will be permanently deleted.
             </p>
           </div>
 
-          <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-lg p-4 space-y-2">
-            <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">Data that will be deleted:</p>
-            <ul className="text-sm text-rose-700 dark:text-rose-300 space-y-1 list-disc list-inside">
+          <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4 space-y-2">
+            <p className="text-sm font-semibold text-destructive">Data that will be deleted:</p>
+            <ul className="text-sm text-destructive space-y-1 list-disc list-inside">
               <li>Your account and profile information</li>
               <li>All notebooks and collections</li>
               <li>Quiz scores and progress</li>
@@ -142,9 +142,9 @@ export default function DeleteAccountPage() {
           </div>
 
           {error && (
-            <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg p-3 flex items-start gap-2">
-              <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-destructive">{error}</p>
             </div>
           )}
 
@@ -171,7 +171,7 @@ export default function DeleteAccountPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+    <div className="flex min-h-[70vh] items-center justify-center">
       <div className="max-w-md w-full bg-card rounded-lg border p-6 space-y-4">
         <div className="flex items-center gap-2">
           <Button
@@ -190,9 +190,9 @@ export default function DeleteAccountPage() {
         </p>
 
         {error && (
-          <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg p-3 flex items-start gap-2">
-            <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+          <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-destructive">{error}</p>
           </div>
         )}
 

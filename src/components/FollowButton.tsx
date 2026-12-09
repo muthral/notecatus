@@ -68,19 +68,19 @@ export default function FollowButton({
       disabled={loading}
       className={
         isFollowing
-          ? 'border-primary/30 text-primary bg-white hover:bg-primary/5 dark:border-primary/30 dark:text-primary dark:bg-transparent dark:hover:bg-primary/10 rounded-lg px-4 py-2 h-9 text-sm font-medium inline-flex items-center justify-center gap-1.5'
+          ? 'border-primary/30 text-primary bg-card hover:bg-accent rounded-lg px-4 py-2 h-9 text-sm font-medium inline-flex items-center justify-center gap-1.5'
           : 'bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg px-4 py-2 h-9 text-sm font-medium inline-flex items-center justify-center gap-1.5 shadow-sm'
       }
     >
       {isFollowing ? (
         <>
           <UserCheck className="h-4 w-4 flex-shrink-0" />
-          Following
+          Mengikuti
         </>
       ) : (
         <>
           <UserPlus className="h-4 w-4 flex-shrink-0" />
-          Follow
+          Ikuti
         </>
       )}
     </Button>

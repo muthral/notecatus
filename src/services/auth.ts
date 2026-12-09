@@ -1,4 +1,6 @@
 // src/services/auth.ts
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { supabase } from '../lib/supabase';
 
 export interface SignUpParams {
@@ -14,6 +16,7 @@ export async function signUp({ email, password, username, full_name }: SignUpPar
     password,
     options: {
       data: { full_name, username: username || '' },
+      emailRedirectTo: Capacitor.isNativePlatform() ? 'vokaloop://callback' : window.location.origin,
     },
   });
   if (error) throw error;
@@ -26,24 +29,25 @@ export async function signIn(email: string, password: string) {
   return data;
 }
 
-import { Browser } from '@capacitor/browser';
-
+/**
+ * Di aplikasi Android: buka in-app browser lalu kembali lewat deep link vokaloop://callback.
+ * Di web: redirect biasa ke origin yang sama (sebelumnya selalu memakai deep link sehingga login Google gagal di web).
+ */
 export async function signInWithGoogle() {
+  if (Capacitor.isNativePlatform()) {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: 'vokaloop://callback', skipBrowserRedirect: true },
+    });
+    if (error) throw error;
+    if (data.url) await Browser.open({ url: data.url });
+    return data;
+  }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: {
-      redirectTo: 'vokaloop://callback',
-      skipBrowserRedirect: true,
-    },
+    options: { redirectTo: window.location.origin + window.location.pathname },
   });
-
   if (error) throw error;
-
-  // Buka URL OAuth di in-app browser
-  if (data.url) {
-    await Browser.open({ url: data.url });
-  }
-
   return data;
 }
 
@@ -56,11 +60,4 @@ export async function getSession() {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
   return data.session;
-}
-
-export function onAuthStateChange(callback: (session: any) => void) {
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-    callback(session);
-  });
-  return data.subscription;
 }

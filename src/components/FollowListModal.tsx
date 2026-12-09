@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Plus, Check } from 'lucide-react';
@@ -23,6 +24,7 @@ export default function FollowListModal({
   loading = false,
   onFollowChange,
 }: FollowListModalProps) {
+  const navigate = useNavigate();
   const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
 
@@ -74,7 +76,7 @@ export default function FollowListModal({
           </div>
         ) : users.length === 0 ? (
           <p className="text-center text-muted-foreground py-8 text-sm">
-            No users yet
+            Belum ada pengguna
           </p>
         ) : (
           <div className="divide-y">
@@ -90,11 +92,11 @@ export default function FollowListModal({
                   <button
                     onClick={() => {
                       onClose();
-                      window.location.href = `/u/${u.username}`;
+                      navigate(`/u/${u.username}`);
                     }}
                     className="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity text-left cursor-pointer"
                   >
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <div className="h-10 w-10 rounded-full bg-sky flex items-center justify-center flex-shrink-0">
                       <span className="text-sm font-medium text-primary">
                         {u.display_name?.charAt(0)?.toUpperCase() || "U"}
                       </span>
@@ -119,7 +121,7 @@ export default function FollowListModal({
                       disabled={isLoading}
                       className={
                         following
-                          ? 'w-8 h-8 flex items-center justify-center rounded-full text-emerald-500 cursor-default'
+                          ? 'w-8 h-8 flex items-center justify-center rounded-full text-success cursor-default'
                           : 'w-8 h-8 flex items-center justify-center rounded-full bg-primary/10 hover:bg-primary/20 text-primary transition-colors cursor-pointer'
                       }
                     >

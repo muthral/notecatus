@@ -3,10 +3,10 @@ import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
 export const REPORT_REASONS = [
-  { value: 'spam', label: 'Spam or fake account' },
-  { value: 'inappropriate', label: 'Inappropriate content' },
-  { value: 'harassment', label: 'Harassment or bullying' },
-  { value: 'other', label: 'Other' },
+  { value: 'spam', label: 'Spam atau akun palsu' },
+  { value: 'inappropriate', label: 'Konten tidak pantas' },
+  { value: 'harassment', label: 'Pelecehan atau perundungan' },
+  { value: 'other', label: 'Lainnya' },
 ] as const;
 
 export type ReportReason = typeof REPORT_REASONS[number]['value'];
@@ -20,7 +20,7 @@ export function useReport(currentUserId: string | undefined) {
     detail?: string
   ) => {
     if (!currentUserId) {
-      return { error: 'You must be logged in to submit a report' };
+      return { error: 'Kamu harus masuk untuk mengirim laporan' };
     }
 
     if (currentUserId === targetUserId) {

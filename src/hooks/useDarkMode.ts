@@ -1,30 +1,24 @@
-// src/hooks/useDarkMode.ts
-import { useState, useEffect } from 'react';
+// src/hooks/useDarkMode.ts — store global kecil, semua komponen selalu sinkron.
+import { useSyncExternalStore } from 'react';
+
+const listeners = new Set<() => void>();
+const isDark = () => document.documentElement.classList.contains('dark');
+
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function setDark(next: boolean) {
+  const root = document.documentElement;
+  root.classList.add('no-transitions');
+  root.classList.toggle('dark', next);
+  try { localStorage.setItem('theme', next ? 'dark' : 'light'); } catch { /* private mode */ }
+  listeners.forEach((l) => l());
+  setTimeout(() => root.classList.remove('no-transitions'), 60);
+}
 
 export function useDarkMode() {
-  const [darkMode, setDarkMode] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return document.documentElement.classList.contains('dark');
-  });
-
-  const toggleDarkMode = () => {
-    document.documentElement.classList.add('no-transitions');
-    setDarkMode(!darkMode);
-    document.documentElement.classList.toggle('dark');
-    localStorage.setItem('theme', !darkMode ? 'dark' : 'light');
-    setTimeout(() => document.documentElement.classList.remove('no-transitions'), 50);
-  };
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-      setDarkMode(true);
-    } else if (savedTheme === 'light') {
-      document.documentElement.classList.remove('dark');
-      setDarkMode(false);
-    }
-  }, []);
-
-  return { darkMode, toggleDarkMode };
+  const darkMode = useSyncExternalStore(subscribe, isDark, () => false);
+  return { darkMode, toggleDarkMode: () => setDark(!isDark()), setDarkMode: setDark };
 }

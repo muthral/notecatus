@@ -1,8 +1,8 @@
 // src/hooks/useCollection.ts
-import { useState, useCallback } from 'react';
-import * as collectionService from '../services/collection';
-import type { Collection } from '../types';
+import { useCallback, useState } from 'react';
+import * as svc from '../services/collection';
 import { supabase } from '@/lib/supabase';
+import type { Collection } from '../types';
 
 export function useCollection(userId: string | undefined) {
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -10,101 +10,59 @@ export function useCollection(userId: string | undefined) {
   const [collectionNotebooks, setCollectionNotebooks] = useState<Record<string, string[]>>({});
 
   const loadCollections = useCallback(async () => {
-  if (!userId) {
-    setCollections([]);
-    setCollectionNotebooks({});
-    return;
-  }
+    if (!userId) { setCollections([]); setCollectionNotebooks({}); return; }
     setLoading(true);
     try {
-      const data = await collectionService.fetchCollections(userId);
+      const data = await svc.fetchCollections(userId);
       setCollections(data);
-      const map: Record<string, string[]> = {};
-      for (const col of data) {
-        const ids = await collectionService.fetchNotebookIdsByCollection(col.id);
-        map[col.id] = ids;
-      }
-      setCollectionNotebooks(map);
-    } catch {
-      // fail silently
+      setCollectionNotebooks(await svc.fetchNotebookIdsByCollections(data.map((c) => c.id)));
+    } catch (e) {
+      console.error('Gagal memuat koleksi', e);
     } finally {
       setLoading(false);
     }
   }, [userId]);
 
-  const addToCollection = useCallback(
-    async (collectionId: string, notebookId: string) => {
-      await collectionService.addNotebookToCollection(collectionId, notebookId);
-      setCollectionNotebooks(prev => ({
-        ...prev,
-        [collectionId]: [...(prev[collectionId] || []), notebookId],
-      }));
-    },
-    []
-  );
+  const addToCollection = useCallback(async (collectionId: string, notebookId: string) => {
+    await svc.addNotebookToCollection(collectionId, notebookId);
+    setCollectionNotebooks((p) => ({ ...p, [collectionId]: [...new Set([...(p[collectionId] || []), notebookId])] }));
+  }, []);
 
-  const removeFromCollection = useCallback(
-    async (collectionId: string, notebookId: string) => {
-      await collectionService.removeNotebookFromCollection(collectionId, notebookId);
-      setCollectionNotebooks(prev => ({
-        ...prev,
-        [collectionId]: (prev[collectionId] || []).filter(id => id !== notebookId),
-      }));
-    },
-    []
-  );
+  const removeFromCollection = useCallback(async (collectionId: string, notebookId: string) => {
+    await svc.removeNotebookFromCollection(collectionId, notebookId);
+    setCollectionNotebooks((p) => ({ ...p, [collectionId]: (p[collectionId] || []).filter((id) => id !== notebookId) }));
+  }, []);
 
   const createCollection = useCallback(async (name: string) => {
-    if (!userId) return;
-    const col = await collectionService.createCollection(userId, name);
-    setCollections(prev => [col, ...prev]);
-    setCollectionNotebooks(prev => ({ ...prev, [col.id]: [] }));
+    if (!userId || !name.trim()) return;
+    const col = await svc.createCollection(userId, name.trim());
+    setCollections((p) => [col, ...p]);
+    setCollectionNotebooks((p) => ({ ...p, [col.id]: [] }));
     return col;
   }, [userId]);
 
   const renameCollection = useCallback(async (id: string, name: string) => {
-    await collectionService.updateCollection(id, name);
-    setCollections(prev => prev.map(c => c.id === id ? { ...c, name } : c));
+    await svc.updateCollection(id, name);
+    setCollections((p) => p.map((c) => (c.id === id ? { ...c, name } : c)));
   }, []);
 
   const removeCollection = useCallback(async (id: string) => {
-  await collectionService.deleteCollection(id);
+    await svc.deleteCollection(id);
+    if (userId) {
+      // Bersihkan dari pilihan quest agar tidak menggantung.
+      const { data } = await supabase.from('profiles').select('quest_collections').eq('id', userId).maybeSingle();
+      const cur: string[] = data?.quest_collections ?? [];
+      if (cur.includes(id)) await supabase.from('profiles').update({ quest_collections: cur.filter((c) => c !== id) }).eq('id', userId);
+    }
+    setCollections((p) => p.filter((c) => c.id !== id));
+    setCollectionNotebooks((p) => { const c = { ...p }; delete c[id]; return c; });
+  }, [userId]);
 
-  if (userId) {
-    const { data } = await supabase
-      .from('profiles')
-      .select('quest_collections')
-      .eq('id', userId)
-      .single();
+  const setPublic = useCallback(async (id: string, isPublic: boolean) => {
+    if (!userId) return;
+    await svc.setCollectionPublic(id, isPublic, userId);
+    setCollections((p) => p.map((c) => (c.id === id ? { ...c, is_published: isPublic } : c)));
+  }, [userId]);
 
-    const current = data?.quest_collections ?? [];
-
-    await supabase
-      .from('profiles')
-      .update({
-        quest_collections: current.filter((c: string) => c !== id),
-      })
-      .eq('id', userId);
-  }
-
-  setCollections(prev => prev.filter(c => c.id !== id));
-
-  setCollectionNotebooks(prev => {
-    const copy = { ...prev };
-    delete copy[id];
-    return copy;
-  });
-}, [userId]);
-
-  return {
-    collections,
-    collectionNotebooks,
-    loading,
-    loadCollections,
-    createCollection,
-    renameCollection,
-    removeCollection,
-    addToCollection,
-    removeFromCollection,
-  };
+  return { collections, collectionNotebooks, loading, loadCollections, createCollection, renameCollection, removeCollection, addToCollection, removeFromCollection, setPublic };
 }

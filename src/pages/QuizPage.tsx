@@ -1,351 +1,221 @@
-// src/pages/QuizPage.tsx
-import { useState, useEffect } from 'react';
-import { ArrowLeft, Send, Repeat } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, CheckCheck, Compass, Headphones, RotateCcw, Volume2, X, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Notebook } from '@/types';
-import QuestResultModal from './QuestResultModal';
-import { supabase } from '@/lib/supabase';
+import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
+import { useNotebooks } from '@/contexts/NotebooksContext';
+import { useToast } from '@/components/ui/toast';
+import { recordQuizResult } from '@/services/quiz';
+import { MIN_QUIZ_QUESTIONS } from '@/utils/parseAudioBlocks';
+import { speakOnce } from '@/utils/speak';
+import { Mascot, type MascotMood } from '@/components/brand/Mascot';
+import { Fish, LoadingCat, MascotMessage } from '@/components/brand/Illustrations';
+import { Confetti } from '@/components/brand/Confetti';
 
+type Seg =
+  | { k: 'text'; text: string; bold?: boolean; italic?: boolean }
+  | { k: 'blank'; i: number; answer: string; lang: string }
+  | { k: 'clue'; text: string; lang: string };
 
-interface QuizPageProps {
-  notebook: Notebook;
-  onBack: () => void;
-  isQuest?: boolean;
-  userId?: string;
-  onQuestComplete?: (points: number) => void;
+const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Ubah dokumen menjadi baris-baris berisi teks, isian kosong (kata/blok bebas), dan petunjuk (terjemahan). */
+function buildLines(content: any): { lines: Seg[][]; answers: { answer: string; lang: string }[] } {
+  const lines: Seg[][] = [];
+  const answers: { answer: string; lang: string }[] = [];
+  (content?.content ?? []).forEach((para: any) => {
+    const segs: Seg[] = [];
+    (para.content ?? []).forEach((n: any) => {
+      if (n.type === 'text') {
+        const marks = (n.marks ?? []).map((m: any) => m.type);
+        segs.push({ k: 'text', text: n.text, bold: marks.includes('bold'), italic: marks.includes('italic') });
+      } else if (n.type === 'audioBlock') {
+        const word = (n.attrs?.word || '').trim();
+        if (!word) return;
+        if (n.attrs?.audioType === 'translation') segs.push({ k: 'clue', text: word, lang: n.attrs?.lang || '' });
+        else { segs.push({ k: 'blank', i: answers.length, answer: word, lang: n.attrs?.lang || '' }); answers.push({ answer: word, lang: n.attrs?.lang || '' }); }
+      }
+    });
+    lines.push(segs);
+  });
+  return { lines, answers };
 }
 
-export default function QuizPage({ notebook, onBack, isQuest = false, userId, onQuestComplete }: QuizPageProps) {
-  const [answers, setAnswers] = useState<Record<number, string>>({});
+export default function QuizPage() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const isQuest = params.get('quest') === '1';
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { user, openAuth } = useAuth();
+  const { get, loading } = useNotebooks();
+  const nb = get(id);
+
+  const { lines, answers } = useMemo(() => buildLines(nb?.content), [nb?.content]);
+  const total = answers.length;
+
+  const [values, setValues] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
-  const [showResult, setShowResult] = useState(false);
-  const [earnedPoints, setEarnedPoints] = useState(0);
-  const [baseScore, setBaseScore] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [practice, setPractice] = useState(false); // percobaan ulang = latihan, tidak menambah poin
+  const [earned, setEarned] = useState(0);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const awarded = useRef(false);
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const checkBtn = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    console.log("QuizPage MOUNT");
-
-    return () => {
-        console.log("QuizPage UNMOUNT");
-    };
-}, []);
-
-  function replaceBlocks(node: any): any {
-    if (!node) return node;
-    if (node.type === 'audioBlock') {
-      const word = node.attrs?.word || '';
-      if (!word.trim()) {
-        return null;
-      }
-      const idx = blankList.length;
-      blankList.push({ word });
-      return { type: 'quizBlank', attrs: { index: idx, word } };
-    }
-    if (node.content) {
-      const filteredContent = node.content.map(replaceBlocks).filter(Boolean);
-      return { ...node, content: filteredContent };
-    }
-    return node;
-  }
-
-  const blankList: { word: string }[] = [];
-  const quizContent = replaceBlocks(structuredClone(notebook.content));
-  const total = blankList.length;
-
-  if (isQuest && total < 5) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-start gap-3">
-          <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div>
-            <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
-            <p className="text-xs text-muted-foreground">🎯 Quest Mode</p>
-          </div>
-        </div>
-        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-8 text-center">
-          <p className="text-amber-800 dark:text-amber-200 font-semibold text-lg">Notebook has less than 5 valid questions</p>
-          <p className="text-sm text-amber-700 dark:text-amber-300 mt-2">Quest requires at least 5 questions. Please add more words to this notebook.</p>
-          <Button onClick={onBack} className="mt-4">Back to Library</Button>
-        </div>
-      </div>
-    );
-  }
-
-  const correctCount = blankList.filter((b, i) => (answers[i] || '').trim().toLowerCase() === b.word.trim().toLowerCase()).length;
-  const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-
-  const handleSubmit = async () => {
-    console.log('🔍 isQuest:', isQuest);
-    console.log('🔍 userId:', userId);
-    console.log('🔍 total:', total);
-    console.log('🔍 scorePercent:', scorePercent);
-
-    setSubmitted(true);
-    localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
-
-    let points = 0;
-    if (total >= 5 && userId) {
-      points = scorePercent;
-      if (isQuest) {
-        points = scorePercent * 5;
-      }
-
-      setEarnedPoints(points);
-      setBaseScore(scorePercent);
-
-      console.log('🎉 Setting showResult to true');
-      setShowResult(true);
-
-      try {
-        setSaving(true);
-        
-        let current: any = null;
-        
-        const { data, error } = await supabase
-          .from('user_stats')
-          .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date, updated_at')
-          .eq('user_id', userId)
-          .single();
-
-        if (error) {
-          if (error.code === 'PGRST116') {
-            await supabase
-              .from('user_stats')
-              .insert({ user_id: userId, last_quest_date: null });
-            
-            const { data: newData, error: newError } = await supabase
-              .from('user_stats')
-              .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date')
-              .eq('user_id', userId)
-              .single();
-            
-            if (newError) {
-              console.error('Failed to fetch user stats after insert:', newError);
-              return;
-            }
-            current = newData;
-          } else {
-            console.error('Failed to fetch user stats:', error);
-            return;
-          }
-        } else {
-          current = data;
-        }
-
-        if (!current) {
-          console.error('User stats not found');
-          return;
-        }
-
-        const formatDate = (date: Date) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  }).format(date);
-
-const today = new Date();
-const todayStr = formatDate(today);
-
-const daily = current.daily_quiz_counts || {};
-daily[todayStr] = (daily[todayStr] || 0) + 1;
-
-if (isQuest) {
-  const { error: streakError } = await supabase.rpc(
-    'update_user_streak',
-    {
-      p_user_id: userId,
-      p_today: todayStr,
-    }
+  if (loading) return <LoadingCat label="Menyiapkan soal…" />;
+  if (!nb) return (
+    <MascotMessage mood="oops" title="Catatan tidak ditemukan" action={<Button className="h-10" onClick={() => navigate('/notes')}>Kembali</Button>}>Quiz ini tidak bisa dibuka.</MascotMessage>
+  );
+  if (total === 0) return (
+    <MascotMessage mood="think" title="Belum ada soal" action={<Button className="h-10" onClick={() => navigate(`/notes/${nb.id}/edit`)}>Isi catatan</Button>}>Tambahkan kata ke catatan ini dulu supaya bisa diuji.</MascotMessage>
+  );
+  if (isQuest && total < MIN_QUIZ_QUESTIONS) return (
+    <MascotMessage mood="oops" title="Soalnya kurang dari 5" action={<Button className="h-10" onClick={() => navigate('/quest')}>Kembali ke Quest</Button>}>Quest butuh minimal {MIN_QUIZ_QUESTIONS} soal di catatan ini.</MascotMessage>
   );
 
-// Record quest play setelah quest benar-benar selesai
-await supabase.from('quest_history').insert({
-  user_id: userId,
-  notebook_id: notebook.id,
-  played_at: new Date().toISOString(),
-});
+  const val = (i: number) => values[i] ?? '';
+  const filled = answers.filter((_, i) => val(i).trim()).length;
+  const correctCount = submitted ? answers.filter((a, i) => norm(a.answer) === norm(val(i))).length : 0;
+  const percent = Math.round((correctCount / total) * 100);
+  const eligibleForPoints = total >= MIN_QUIZ_QUESTIONS && !!user && !practice;
+  const mood: MascotMood = !submitted ? 'think' : percent >= 80 ? 'cheer' : percent >= 50 ? 'happy' : 'oops';
+  const headline = percent === 100 ? 'Sempurna!' : percent >= 80 ? 'Keren banget!' : percent >= 50 ? 'Lumayan, terus latih ya' : 'Jangan menyerah, coba lagi yuk';
 
-  if (streakError) {
-    console.error('Failed to update streak:', streakError);
-    return;
-  }
-}
+  const submit = async () => {
+    if (submitted || saving) return;
+    setSubmitted(true);
+    const c = answers.filter((a, i) => norm(a.answer) === norm(values[i] ?? '')).length;
+    const pct = Math.round((c / total) * 100);
+    try { localStorage.setItem(`quiz-score-${nb.id}`, String(pct)); } catch { /* ignore */ }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        const newTotalQuizzes = (current.total_quizzes || 0) + 1;
-
-const { error: pointError } = await supabase.rpc('add_leaderboard_points', {
-  p_user_id: userId,
-  p_points: points,
-});
-
-if (pointError) {
-  console.error('Failed to add points:', pointError);
-  return;
-}
-
-const { error: updateError } = await supabase
-  .from('user_stats')
-  .update({
-  total_quizzes: newTotalQuizzes,
-  daily_quiz_counts: daily,
-  updated_at: new Date().toISOString(),
-})
-  .eq('user_id', userId);
-
-        if (updateError) {
-          console.error('Failed to update user stats:', updateError);
-          return;
-        }
-
-        console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
-
-      } catch (err) {
-        console.error('Error in handleSubmit:', err);
-      } finally {
-        setSaving(false);
-      }
-    } else if (total >= 5) {
-  console.log('🎉 Setting showResult to true');
-  setShowResult(true);
-}
-
-};
-
-const handleCloseResult = () => {
-  setShowResult(false);
-};
-
-const handleRetake = () => {
-    setSubmitted(false);
-    setAnswers({});
-    setShowResult(false);
-    setEarnedPoints(0);
-    setBaseScore(0);
+    if (total >= MIN_QUIZ_QUESTIONS && user && !practice && !awarded.current) {
+      awarded.current = true;
+      const points = isQuest ? pct * 5 : pct;
+      setEarned(points);
+      setSaving(true);
+      const ok = await recordQuizResult({ userId: user.id, notebookId: nb.id, points, isQuest });
+      setSaving(false);
+      if (!ok) { setSaveFailed(true); toast('Poin belum berhasil tersimpan. Periksa koneksimu.', 'error'); }
+    }
   };
 
-  function renderInline(inline: any, key: number): React.ReactNode {
-    if (inline.type === 'quizBlank') {
-      const idx = inline.attrs.index, word = inline.attrs.word;
-      const userAnswer = answers[idx] || '';
-      const isCorrect = submitted && userAnswer.trim().toLowerCase() === word.trim().toLowerCase();
-      const isWrong = submitted && !isCorrect && userAnswer.trim() !== '';
-      return (
-        <span key={key} className="inline-flex items-center gap-1 mx-0.5">
-          {submitted ? (
-            <span className={`inline-block min-w-[50px] px-2 py-0.5 rounded border text-sm ${isCorrect ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950' : isWrong ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-gray-300'}`}>
-              <span className={isCorrect ? 'text-emerald-700' : isWrong ? 'text-red-700' : ''}>{userAnswer || '_____'}</span>
-              {isWrong && <span className="text-emerald-600 text-xs ml-1">→ {word}</span>}
-            </span>
-          ) : (
-            <input type="text" value={userAnswer} onChange={(e) => setAnswers({ ...answers, [idx]: e.target.value })} className="min-w-[50px] px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 bg-background text-sm" placeholder="_____" />
-          )}
-        </span>
-      );
-    }
-    if (inline.type === 'text') {
-      let content: React.ReactNode = inline.text;
-      if (inline.marks) inline.marks.forEach((m: any) => {
-        if (m.type === 'bold') content = <strong key={`b-${key}`}>{content}</strong>;
-        if (m.type === 'italic') content = <em key={`i-${key}`}>{content}</em>;
-      });
-      return <span key={key}>{content}</span>;
-    }
-    if (inline.type === 'hardBreak') return <br key={key} />;
-    return null;
-  }
+  const retry = () => { setValues([]); setSubmitted(false); setPractice(true); setEarned(0); window.scrollTo({ top: 0 }); };
 
-  function renderContent(content: any): React.ReactNode {
-    if (!content?.content) return null;
-    return content.content.map((node: any, i: number) => {
-      if (node.type === 'paragraph') {
-        return (
-          <p key={i} className="min-h-[32px] leading-[32px] my-0">
-            {node.content?.map((c: any, j: number) => renderInline(c, j))}
-          </p>
-        );
-      }
-      if (node.type === 'orderedList' || node.type === 'bulletList') {
-        return (
-          <div key={i} className="my-0">
-            {node.content?.map((item: any, j: number) => (
-              <div key={j}>
-                {item.content?.map((c: any, k: number) => 
-                  c.type === 'paragraph' 
-                    ? c.content?.map((inline: any, l: number) => renderInline(inline, l))
-                    : renderInline(c, k)
-                )}
-              </div>
-            ))}
-          </div>
-        );
-      }
-      return null;
-    });
-  }
+  const focusNext = (i: number) => {
+    const next = inputs.current.slice(i + 1).find(Boolean);
+    if (next) next.focus(); else checkBtn.current?.focus();
+  };
+
+  const wrong = submitted ? answers.map((a, i) => ({ ...a, i, mine: val(i) })).filter((x) => norm(x.answer) !== norm(x.mine)) : [];
 
   return (
-    <>
-      <div className="space-y-6">
-        <div className="flex items-start gap-3">
-          <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-          <div>
-            <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
-            <p className="text-xs text-muted-foreground">{isQuest ? '🎯 Quest Mode' : 'Quiz Mode'}</p>
-          </div>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-4 pb-24">
+      {submitted && percent >= 80 && <Confetti />}
 
-        {!submitted && (
-          <p className="text-base font-semibold text-muted-foreground">Fill in the blanks with the exact words from your notebook.</p>
-        )}
-
-        {submitted && (
-          <div className="bg-primary/10 border border-primary/30 rounded-lg p-6 text-center">
-            <p className="text-3xl font-bold text-primary">{scorePercent}/100</p>
-            <p className="text-sm text-muted-foreground mt-1">{correctCount} of {total} correct</p>
-            {total < 5 && (
-              <p className="text-sm text-muted-foreground mt-2">No points earned (need 5+ questions)</p>
-            )}
-          </div>
-        )}
-
-        <div className="border rounded-lg p-6 paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] min-h-[300px] text-sm">
-          {renderContent(quizContent)}
-        </div>
-
-        <div className="flex justify-end gap-2">
-          {!submitted ? (
-            <Button onClick={handleSubmit} disabled={saving}><Send className="h-4 w-4 mr-1" /> Submit</Button>
-          ) : (
-            <>
-              <Button
-  variant="outline"
-  onClick={() => {
-    if (isQuest && onQuestComplete) {
-      onQuestComplete(earnedPoints);
-    }
-
-    onBack();
-  }}
->
-                Back to Library
-                </Button>
-              <Button variant="outline" onClick={handleRetake}><Repeat className="h-4 w-4 mr-1" /> Retake</Button>
-            </>
-          )}
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon-lg" aria-label="Kembali" onClick={() => navigate(isQuest ? '/quest' : `/notes/${nb.id}`)}><ArrowLeft className="h-5 w-5" /></Button>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary">{isQuest ? <><Compass className="h-3.5 w-3.5" /> Quest · poin ×5</> : <>Quiz{practice && ' · latihan'}</>}</p>
+          <h1 className="truncate font-heading text-xl font-extrabold">{nb.title}</h1>
         </div>
       </div>
 
-      <QuestResultModal
-        key={isQuest ? 'quest' : 'quiz'}
-        isOpen={showResult}
-        onClose={handleCloseResult}
-        points={earnedPoints}
-        isQuest={isQuest}
-        baseScore={baseScore}
-        totalQuestions={total}
-      />
-    </>
+      {!submitted ? (
+        <div className="flex items-center gap-4 rounded-2xl border bg-sky p-4">
+          <Mascot mood="think" size={64} className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold">Isi kata yang hilang</p>
+            <p className="text-xs text-muted-foreground">Tiap kotak kosong adalah satu kata dari catatanmu. Ketuk <Volume2 className="inline h-3 w-3" /> untuk mendengar kata itu{answers.length && lines.flat().some((s) => s.k === 'clue') ? '. Kata bertanda biru muda adalah petunjuk (artinya).' : '.'} Tekan Enter untuk pindah ke kotak berikutnya.</p>
+            <div className="mt-2 flex items-center gap-2" aria-label={`${filled} dari ${total} terisi`}>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(filled / total) * 100}%` }} /></div>
+              <span className="text-xs font-bold tabular-nums">{filled}/{total}</span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="vk-pop rounded-3xl border bg-card p-5 text-center shadow-soft">
+          <Mascot mood={mood} size={110} className="mx-auto" />
+          <h2 className="mt-2 font-heading text-2xl font-extrabold">{headline}</h2>
+          <p className="text-muted-foreground">{correctCount} dari {total} benar · {percent}%</p>
+          {eligibleForPoints && (
+            <p className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-warning/20 px-4 py-1.5 font-bold">
+              <Fish size={22} /> +{earned} poin {isQuest && <span className="text-xs">(×5 quest)</span>} {saving && <span className="text-xs font-normal text-muted-foreground">menyimpan…</span>}
+            </p>
+          )}
+          {!user && <p className="mt-3 text-sm text-muted-foreground">Mau dapat poin & ikut liga? <button className="font-bold text-primary hover:underline" onClick={() => openAuth('Masuk untuk mengumpulkan poin dari quiz.')}>Masuk dulu</button></p>}
+          {user && total < MIN_QUIZ_QUESTIONS && <p className="mt-3 text-sm text-muted-foreground">Poin butuh minimal {MIN_QUIZ_QUESTIONS} soal di satu catatan.</p>}
+          {user && practice && <p className="mt-3 text-sm text-muted-foreground">Percobaan ulang adalah latihan, jadi tidak menambah poin.</p>}
+          {saveFailed && <p className="mt-3 text-sm text-destructive">Poin belum tersimpan. Pastikan internet aktif.</p>}
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button variant="outline" className="h-11 gap-2 font-bold" onClick={retry}><RotateCcw className="h-4 w-4" /> Coba lagi (latihan)</Button>
+            <Button variant="outline" className="h-11 gap-2 font-bold" onClick={() => navigate(`/play?nb=${nb.id}`)}><Headphones className="h-4 w-4" /> Dengarkan lagi</Button>
+            <Button className="h-11 gap-2 font-bold" onClick={() => navigate(isQuest ? '/quest' : '/notes')}>{isQuest ? 'Kembali ke Quest' : 'Selesai'}</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Kertas soal */}
+      <div className="paper rounded-2xl border px-4 py-1 shadow-soft sm:px-6">
+        {lines.map((segs, li) => (
+          <p key={li} className="min-h-[32px] break-words text-[15px] leading-8">
+            {segs.map((s, si) => {
+              if (s.k === 'text') return <span key={si} className={cn(s.bold && 'font-bold', s.italic && 'italic')}>{s.text}</span>;
+              if (s.k === 'clue') return <span key={si} className="mx-0.5 rounded-md border border-primary/20 bg-sky px-2 py-0.5 text-sm font-semibold">{s.text}</span>;
+              const ok = submitted && norm(s.answer) === norm(val(s.i));
+              const bad = submitted && !ok;
+              return (
+                <span key={si} className={cn('mx-0.5 inline-flex items-center gap-0.5 rounded-md border bg-card px-1 align-middle', ok && 'border-success bg-success/15', bad && 'border-destructive bg-destructive/10')}>
+                  <input
+                    ref={(el) => { inputs.current[s.i] = el; }}
+                    value={val(s.i)} disabled={submitted}
+                    onChange={(e) => setValues((p) => { const n = [...p]; n[s.i] = e.target.value; return n; })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusNext(s.i); } }}
+                    aria-label={`Jawaban ${s.i + 1} dari ${total}`}
+                    autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                    placeholder={String(s.i + 1)}
+                    className="h-[26px] bg-transparent text-center text-sm font-semibold outline-none placeholder:text-muted-foreground/60"
+                    style={{ width: `${Math.min(Math.max(s.answer.length + 2, 5), 22)}ch` }}
+                  />
+                  {submitted ? (ok ? <Check className="h-3.5 w-3.5 text-success" /> : <X className="h-3.5 w-3.5 text-destructive" />) : (
+                    <button type="button" tabIndex={-1} onClick={() => speakOnce(s.answer, s.lang)} aria-label={`Dengarkan petunjuk ${s.i + 1}`} className="rounded p-0.5 text-muted-foreground hover:text-primary"><Volume2 className="h-3.5 w-3.5" /></button>
+                  )}
+                </span>
+              );
+            })}
+          </p>
+        ))}
+      </div>
+
+      {submitted && wrong.length > 0 && (
+        <section className="rounded-2xl border bg-card p-4">
+          <h2 className="font-heading text-base font-extrabold">Yang perlu diulang</h2>
+          <ul className="mt-2 space-y-1.5">
+            {wrong.map((w) => (
+              <li key={w.i} className="flex items-center gap-2 text-sm">
+                <span className="w-6 shrink-0 text-xs text-muted-foreground">#{w.i + 1}</span>
+                <span className="text-destructive line-through">{w.mine || '(kosong)'}</span>
+                <span className="font-bold text-success">{w.answer}</span>
+                <button onClick={() => speakOnce(w.answer, w.lang)} className="ml-auto rounded p-1 text-muted-foreground hover:text-primary" aria-label={`Dengarkan ${w.answer}`}><Volume2 className="h-4 w-4" /></button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!submitted && (
+        <div className="fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 p-3 backdrop-blur md:bottom-0 pb-safe">
+          <div className="mx-auto flex max-w-3xl items-center gap-3">
+            <p className="hidden text-sm text-muted-foreground sm:block">{filled < total ? `${total - filled} kotak belum terisi` : 'Semua terisi. Siap diperiksa!'}</p>
+            <Button ref={checkBtn} className="ml-auto h-12 flex-1 gap-2 text-base font-bold shadow-soft sm:flex-none sm:px-8" onClick={submit}>
+              <CheckCheck className="h-5 w-5" /> Periksa jawaban
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,204 +1,60 @@
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { countQuestions, MIN_QUIZ_QUESTIONS } from '@/utils/parseAudioBlocks';
+import type { Notebook } from '@/types';
 
-export function useQuest(userId: string | undefined, isPremium: boolean = false) {
-  const [loading, setLoading] = useState(false);
+export const MAX_QUEST_PER_DAY = 10;
+export const MAX_NOTEBOOK_PER_DAY = 3;
 
-  const getQuestCollections = useCallback(async () => {
+export interface TodayQuests { count: number; notebookCounts: Record<string, number> }
+
+export function useQuest(userId: string | undefined, isPremium = false) {
+  /** Koleksi quest yang dipilih (sudah dibersihkan dari koleksi yang telah dihapus). */
+  const getQuestCollections = useCallback(async (validIds: string[]): Promise<string[]> => {
     if (!userId) return [];
-
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('quest_collections')
-        .eq('id', userId)
-        .single();
-
-      if (error) throw error;
-
-      const saved: string[] = data?.quest_collections ?? [];
-
-      const { data: collections, error: collectionsError } = await supabase
-        .from('collections')
-        .select('id')
-        .eq('user_id', userId);
-
-      if (collectionsError) throw collectionsError;
-
-      const validIds = new Set((collections ?? []).map(c => c.id));
-      const filtered = saved.filter(id => validIds.has(id));
-
-      if (filtered.length !== saved.length) {
-        await supabase
-          .from('profiles')
-          .update({ quest_collections: filtered })
-          .eq('id', userId);
-      }
-
-      return filtered;
-    } catch (err) {
-      console.error('Failed to get quest collections:', err);
-      return [];
-    }
+    const { data } = await supabase.from('profiles').select('quest_collections').eq('id', userId).maybeSingle();
+    const saved: string[] = data?.quest_collections ?? [];
+    const valid = new Set(validIds);
+    const filtered = saved.filter((id) => valid.has(id));
+    if (filtered.length !== saved.length) await supabase.from('profiles').update({ quest_collections: filtered }).eq('id', userId);
+    return filtered;
   }, [userId]);
 
-  const saveQuestCollections = useCallback(async (collectionIds: string[]) => {
+  const saveQuestCollections = useCallback(async (ids: string[]) => {
     if (!userId) return;
-    try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ quest_collections: collectionIds })
-        .eq('id', userId);
-      if (error) throw error;
-    } catch (err) {
-      console.error('Failed to save quest collections:', err);
-    }
+    const { error } = await supabase.from('profiles').update({ quest_collections: ids }).eq('id', userId);
+    if (error) throw error;
   }, [userId]);
 
-  const getTodayQuests = useCallback(async () => {
-    if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
-    try {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-
-      const { data, error } = await supabase
-        .from('quest_history')
-        .select('notebook_id')
-        .eq('user_id', userId)
-        .gte('played_at', today.toISOString())
-        .lt('played_at', tomorrow.toISOString());
-
-      if (error) {
-        console.error('Failed to fetch quest history:', error);
-        return { count: 0, notebookCounts: {} };
-      }
-
-      const notebookCounts: Record<string, number> = {};
-      (data || []).forEach((item: any) => {
-        notebookCounts[item.notebook_id] = (notebookCounts[item.notebook_id] || 0) + 1;
-      });
-
-      return { count: data?.length || 0, notebookCounts };
-    } catch (err) {
-      console.error('Failed to get today quests:', err);
-      return { count: 0, notebookCounts: {} };
-    }
+  const getTodayQuests = useCallback(async (): Promise<TodayQuests> => {
+    if (!userId) return { count: 0, notebookCounts: {} };
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const end = new Date(start); end.setDate(end.getDate() + 1);
+    const { data, error } = await supabase.from('quest_history').select('notebook_id').eq('user_id', userId).gte('played_at', start.toISOString()).lt('played_at', end.toISOString());
+    if (error) { console.error(error); return { count: 0, notebookCounts: {} }; }
+    const notebookCounts: Record<string, number> = {};
+    (data ?? []).forEach((r: any) => { notebookCounts[r.notebook_id] = (notebookCounts[r.notebook_id] || 0) + 1; });
+    return { count: data?.length ?? 0, notebookCounts };
   }, [userId]);
 
-  const recordQuestPlay = useCallback(async (notebookId: string) => {
-    if (!userId) return;
-    try {
-      await supabase
-        .from('quest_history')
-        .insert({
-          user_id: userId,
-          notebook_id: notebookId,
-          played_at: new Date().toISOString(),
-        });
-    } catch (err) {
-      console.error('Failed to record quest play:', err);
-    }
-  }, [userId]);
+  /** Pilih satu catatan acak dari koleksi terpilih, memakai data catatan yang sudah ada di memori (hemat query). */
+  const pickQuest = useCallback(async (collectionIds: string[], notebooks: Notebook[], today: TodayQuests): Promise<{ notebook: Notebook | null; message: string | null }> => {
+    if (!collectionIds.length) return { notebook: null, message: 'Pilih minimal satu koleksi dulu.' };
+    if (!isPremium && today.count >= MAX_QUEST_PER_DAY) return { notebook: null, message: `Batas ${MAX_QUEST_PER_DAY} quest hari ini tercapai. Lanjut lagi besok ya!` };
 
-  const MAX_QUEST_PER_DAY = 10;
-  const MAX_NOTEBOOK_PER_DAY = 3;
+    const { data, error } = await supabase.from('collection_notebooks').select('notebook_id').in('collection_id', collectionIds);
+    if (error) return { notebook: null, message: 'Gagal mengambil quest. Periksa koneksimu lalu coba lagi.' };
+    const ids = new Set((data ?? []).map((r: any) => r.notebook_id));
+    if (!ids.size) return { notebook: null, message: 'Koleksi yang dipilih masih kosong.' };
 
-  const getRandomNotebookForQuest = useCallback(async () => {
-    if (!userId) return { notebook: null, message: null };
+    const eligible = notebooks.filter((n) => ids.has(n.id) && countQuestions(n.content) >= MIN_QUIZ_QUESTIONS);
+    if (!eligible.length) return { notebook: null, message: `Belum ada catatan dengan minimal ${MIN_QUIZ_QUESTIONS} soal di koleksi ini.` };
 
-    try {
-      const [collectionIds, todayQuests] = await Promise.all([
-        getQuestCollections(),
-        getTodayQuests()
-      ]);
+    const available = isPremium ? eligible : eligible.filter((n) => (today.notebookCounts[n.id] || 0) < MAX_NOTEBOOK_PER_DAY);
+    if (!available.length) return { notebook: null, message: `Tiap catatan dibatasi ${MAX_NOTEBOOK_PER_DAY}× per hari. Coba koleksi lain.` };
 
-      if (collectionIds.length === 0) {
-        return { notebook: null, message: 'Please select a collection first.' };
-      }
+    return { notebook: available[Math.floor(Math.random() * available.length)], message: null };
+  }, [isPremium]);
 
-      const totalQuestsToday = todayQuests.count;
-
-      if (!isPremium && totalQuestsToday >= MAX_QUEST_PER_DAY) {
-        return { notebook: null, message: 'Limit 10x reached. Do another quest tomorrow.' };
-      }
-
-      const { data: notebookIds, error: linkError } = await supabase
-        .from('collection_notebooks')
-        .select('notebook_id')
-        .in('collection_id', collectionIds);
-
-      if (linkError || !notebookIds || notebookIds.length === 0) {
-        return { notebook: null, message: 'No notebooks in selected collections.' };
-      }
-
-      const ids = notebookIds.map((item: any) => item.notebook_id);
-
-      const { data: notebooks, error: nbError } = await supabase
-        .from('notebooks')
-        .select('*')
-        .in('id', ids)
-        .eq('user_id', userId);
-
-      if (nbError || !notebooks || notebooks.length === 0) {
-        return { notebook: null, message: 'No notebooks found.' };
-      }
-
-      const validNotebooks = notebooks.filter((nb: any) => {
-        if (!nb.content?.content) return false;
-        let count = 0;
-        function countAudioBlocks(node: any) {
-          if (!node) return;
-          if (node.type === 'audioBlock') {
-            const word = node.attrs?.word || '';
-            if (word.trim()) count++;
-          }
-          if (node.content) {
-            node.content.forEach(countAudioBlocks);
-          }
-        }
-        nb.content.content.forEach(countAudioBlocks);
-        return count >= 5;
-      });
-
-      if (validNotebooks.length === 0) {
-        return { notebook: null, message: 'Selected collections have no notebooks with 5+ questions.' };
-      }
-
-      let availableNotebooks = validNotebooks;
-      if (!isPremium) {
-        availableNotebooks = validNotebooks.filter(nb => {
-          const count = todayQuests.notebookCounts[nb.id] || 0;
-          return count < MAX_NOTEBOOK_PER_DAY;
-        });
-      }
-
-      if (availableNotebooks.length === 0) {
-        return { notebook: null, message: 'Quest unavailable. Try another collection.' };
-      }
-
-      const randomIndex = Math.floor(Math.random() * availableNotebooks.length);
-      return { notebook: availableNotebooks[randomIndex], message: null };
-    } catch (err) {
-      console.error('Failed to get random notebook:', err);
-      return { notebook: null, message: 'Failed to get quest. Please try again.' };
-    }
-  }, [userId, isPremium, getQuestCollections, getTodayQuests]);
-
-  // ⚠️ DIPERBAIKI: tidak record quest play di sini
-  const startQuest = useCallback(async () => {
-    const result = await getRandomNotebookForQuest();
-    return result;
-  }, [getRandomNotebookForQuest]);
-
-  return {
-    getQuestCollections,
-    saveQuestCollections,
-    getRandomNotebookForQuest,
-    startQuest,
-    getTodayQuests,
-    recordQuestPlay,
-    loading,
-  };
+  return { getQuestCollections, saveQuestCollections, getTodayQuests, pickQuest };
 }

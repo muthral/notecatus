@@ -1,5 +1,6 @@
 // src/components/editor/AudioBlock.ts
 import { Node } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import AudioBlockView from './AudioBlockView';
 
@@ -7,7 +8,7 @@ declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     audioBlock: {
       insertAudioBlock: (audioType?: string, lang?: string) => ReturnType;
-      deletePairedBlock: () => ReturnType;
+      deleteAudioBlockWithPair: () => ReturnType;
     };
   }
 }
@@ -28,58 +29,59 @@ export const AudioBlock = Node.create({
     };
   },
 
-  parseHTML() {
-    return [{ tag: 'audio-block' }];
-  },
-
-  renderHTML({ HTMLAttributes }) {
-    return ['audio-block', HTMLAttributes];
-  },
-
-  addNodeView() {
-    return ReactNodeViewRenderer(AudioBlockView);
-  },
+  parseHTML() { return [{ tag: 'audio-block' }]; },
+  renderHTML({ HTMLAttributes }) { return ['audio-block', HTMLAttributes]; },
+  addNodeView() { return ReactNodeViewRenderer(AudioBlockView); },
 
   addCommands() {
     return {
       insertAudioBlock:
         (audioType = 'vocabulary', lang = '') =>
-        ({ commands }) => {
-          return commands.insertContent({
-            type: 'audioBlock',
-            attrs: { word: '', audioType, lang, pairId: '' },
-          });
-        },
-      deletePairedBlock:
+        ({ commands }) =>
+          commands.insertContent({ type: 'audioBlock', attrs: { word: '', audioType, lang, pairId: '' } }),
+
+      // Hapus blok yang dipilih (atau tepat di kiri kursor) beserta pasangannya pada mode terjemahan.
+      deleteAudioBlockWithPair:
         () =>
-        ({ state, commands }) => {
-          const { selection } = state;
-          const { $from } = selection;
-          const node = $from.nodeBefore;
-          
-          if (node && node.type.name === 'audioBlock' && node.attrs.pairId) {
-            const pairId = node.attrs.pairId;
-            let pos = -1;
-            state.doc.descendants((n, p) => {
-              if (n.type.name === 'audioBlock' && n.attrs.pairId === pairId && p !== $from.pos - 1) {
-                pos = p;
-              }
-            });
-            
-            if (pos > -1) {
-              commands.deleteRange({ from: pos, to: pos + 1 });
+        ({ state, dispatch }) => {
+          const { selection, doc } = state;
+          let target: { pos: number; pairId: string } | null = null;
+
+          if (selection instanceof NodeSelection && selection.node.type.name === 'audioBlock') {
+            target = { pos: selection.from, pairId: selection.node.attrs.pairId };
+          } else {
+            const before = selection.$from.nodeBefore;
+            if (selection.empty && before?.type.name === 'audioBlock') {
+              target = { pos: selection.from - before.nodeSize, pairId: before.attrs.pairId };
             }
           }
-          
-          return commands.deleteSelection();
+          if (!target) return false;
+
+          const ranges: [number, number][] = [[target.pos, target.pos + 1]];
+          if (target.pairId) {
+            doc.descendants((n, p) => {
+              if (n.type.name === 'audioBlock' && n.attrs.pairId === target!.pairId && p !== target!.pos) ranges.push([p, p + n.nodeSize]);
+            });
+          }
+          if (dispatch) {
+            const tr = state.tr;
+            ranges.sort((a, b) => b[0] - a[0]).forEach(([from, to]) => tr.delete(from, to));
+            dispatch(tr.scrollIntoView());
+          }
+          return true;
         },
     };
   },
 
   addKeyboardShortcuts() {
     return {
-      Backspace: () => this.editor.commands.deletePairedBlock(),
-      Delete: () => this.editor.commands.deletePairedBlock(),
+      Backspace: () => this.editor.commands.deleteAudioBlockWithPair(),
+      Delete: () => {
+        const { selection } = this.editor.state;
+        return selection instanceof NodeSelection && selection.node.type.name === 'audioBlock'
+          ? this.editor.commands.deleteAudioBlockWithPair()
+          : false;
+      },
     };
   },
 });

@@ -1,11 +1,11 @@
 {
-  "name": "vokaloop",
-  "short_name": "vokaloop",
-  "description": "Audio vocabulary looping tool for passive learning",
+  "name": "Vokaloop",
+  "short_name": "Vokaloop",
+  "description": "Catat kosakata, dengarkan berulang-ulang, lalu uji ingatanmu.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#e11d48",
+  "background_color": "#faf7f2",
+  "theme_color": "#3e6fd9",
   "orientation": "portrait",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

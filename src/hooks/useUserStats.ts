@@ -81,7 +81,7 @@ export function useUserStats(userId: string | undefined) {
     }
   }, [userId]);
 
-  const addPoints = useCallback(async (points: number, isQuest: boolean = false) => {
+  const addPoints = useCallback(async (points: number) => {
     if (!userId) return;
 
     try {
