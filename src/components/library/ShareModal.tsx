@@ -15,7 +15,7 @@ interface Props {
   onClose: () => void;
 }
 
-export default function ShareModal({ isOpen, title = 'Bagikan catatan', shareUrl, isPublished, onPublish, onUnpublish, onClose }: Props) {
+export default function ShareModal({ isOpen, title = 'Bagikan notebook', shareUrl, isPublished, onPublish, onUnpublish, onClose }: Props) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -39,7 +39,7 @@ export default function ShareModal({ isOpen, title = 'Bagikan catatan', shareUrl
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-extrabold">{title}</DialogTitle>
+          <DialogTitle className="font-heading text-lg">{title}</DialogTitle>
           <DialogDescription>{isPublished ? 'Siapa pun yang punya tautan ini bisa melihat dan menyalinnya.' : 'Terbitkan untuk mendapatkan tautan yang bisa dibagikan.'}</DialogDescription>
         </DialogHeader>
         {!isPublished ? (

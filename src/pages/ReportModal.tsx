@@ -67,7 +67,7 @@ export default function ReportModal({
             <CheckCircle className="h-12 w-12 text-success" />
             <p className="text-center font-medium">Laporan terkirim</p>
             <p className="text-sm text-muted-foreground text-center">
-              Terima kasih sudah membantu menjaga Vokaloop tetap aman.
+              Terima kasih sudah membantu menjaga notecatus tetap aman.
             </p>
           </div>
         ) : (

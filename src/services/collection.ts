@@ -76,7 +76,7 @@ export async function removeNotebookFromCollectionPublicView(collectionId: strin
   if (error) throw error;
 }
 
-/** Satu query untuk semua koleksi (sebelumnya satu query per koleksi). */
+/** Satu query untuk semua folder (sebelumnya satu query per folder). */
 export async function fetchNotebookIdsByCollections(collectionIds: string[]): Promise<Record<string, string[]>> {
   const map: Record<string, string[]> = {};
   collectionIds.forEach((id) => { map[id] = []; });
@@ -87,7 +87,7 @@ export async function fetchNotebookIdsByCollections(collectionIds: string[]): Pr
   return map;
 }
 
-/** Jadikan koleksi publik/privat dan sinkronkan status publik catatan di dalamnya. */
+/** Jadikan folder publik/privat dan sinkronkan status publik notebook di dalamnya. */
 export async function setCollectionPublic(collectionId: string, isPublic: boolean, userId: string): Promise<void> {
   await togglePublicCollection(collectionId, isPublic);
   const ids = await fetchNotebookIdsByCollection(collectionId);
@@ -97,7 +97,7 @@ export async function setCollectionPublic(collectionId: string, isPublic: boolea
     await supabase.from('notebooks').update({ is_public: true, public_source: 'collection' }).in('id', ids).eq('user_id', userId);
     return;
   }
-  // Catatan yang masih ada di koleksi publik lain tetap publik.
+  // Notebook yang masih ada di folder publik lain tetap publik.
   const { data: others } = await supabase.from('collection_notebooks').select('notebook_id, collection_id').in('notebook_id', ids).neq('collection_id', collectionId);
   const otherCollectionIds = [...new Set((others ?? []).map((r: any) => r.collection_id))];
   let publicOthers = new Set<string>();

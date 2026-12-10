@@ -2,14 +2,13 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams, Link } from 'react-router-dom';
 import AppShell from '@/components/layout/AppShell';
 import LandingPage from '@/pages/LandingPage';
-import { LoadingCat, MascotMessage } from '@/components/brand/Illustrations';
+import { Loading, EmptyState } from '@/components/brand/Illustrations';
 import { Button } from '@/components/ui/button';
 import { useNotebooks } from '@/contexts/NotebooksContext';
 
 // Halaman dipecah per rute supaya muat awal lebih ringan.
 const NotesPage = lazy(() => import('@/pages/NotesPage'));
 const NotebookPage = lazy(() => import('@/pages/NotebookPage'));
-const PlayPage = lazy(() => import('@/pages/PlayPage'));
 const QuizPage = lazy(() => import('@/pages/QuizPage'));
 const QuestPage = lazy(() => import('@/pages/QuestPage'));
 const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage'));
@@ -49,23 +48,23 @@ function PublicProfileRoute() {
 
 function NotFound() {
   return (
-    <MascotMessage mood="oops" title="Halaman tidak ditemukan" size={130}
-      action={<Button render={<Link to="/notes" />} className="h-10 px-5 font-bold">Ke catatanku</Button>}>
+    <EmptyState title="Halaman tidak ditemukan"
+      action={<Button render={<Link to="/notes" />} className="h-10 px-5 font-bold">Ke notebook-ku</Button>}>
       Tautannya mungkin salah atau sudah tidak berlaku.
-    </MascotMessage>
+    </EmptyState>
   );
 }
 
 export default function App() {
   return (
-    <Suspense fallback={<LoadingCat />}>
+    <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route element={<AppShell />}>
           <Route path="/notes" element={<NotesPage />} />
           <Route path="/notes/:id" element={<NotebookPage />} />
           <Route path="/notes/:id/edit" element={<NotebookPage edit />} />
-          <Route path="/play" element={<PlayPage />} />
+          <Route path="/play" element={<Navigate to="/notes" replace />} />
           <Route path="/quiz/:id" element={<QuizPage />} />
           <Route path="/quest" element={<QuestPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />

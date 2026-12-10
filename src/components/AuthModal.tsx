@@ -3,7 +3,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Mascot } from '@/components/brand/Mascot';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/lib/supabase';
 
@@ -66,10 +65,9 @@ export default function AuthModal({ isOpen, onClose, message }: AuthModalProps) 
     <Dialog open={isOpen} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-sm">
         <DialogHeader className="items-center text-center">
-          <Mascot mood={success ? 'cheer' : 'happy'} size={84} float />
-          <DialogTitle className="font-heading text-xl font-extrabold">{title}</DialogTitle>
+          <DialogTitle className="font-heading text-2xl">{title}</DialogTitle>
           <DialogDescription className="text-balance">
-            {message ?? (view === 'register' ? 'Simpan catatan di cloud, ikut quest, dan naik liga.' : 'Selamat datang kembali!')}
+            {message ?? (view === 'register' ? 'Simpan notebook di cloud, ikut quest, dan naik liga.' : 'Selamat datang kembali!')}
           </DialogDescription>
         </DialogHeader>
 

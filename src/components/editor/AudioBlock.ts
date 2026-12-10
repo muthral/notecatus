@@ -20,6 +20,10 @@ export const AudioBlock = Node.create({
   selectable: true,
   atom: true,
 
+  addOptions() {
+    return { getTargetLang: (() => 'id-ID') as () => string };
+  },
+
   addAttributes() {
     return {
       word: { default: '' },

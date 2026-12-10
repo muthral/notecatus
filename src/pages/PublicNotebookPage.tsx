@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { notebookRepository } from '@/services/notebookRepository';
 import { getProfileByUserId } from '@/services/profile';
 import NotebookViewer from '@/components/NotebookViewer';
-import { LoadingCat, MascotMessage } from '@/components/brand/Illustrations';
+import { Loading, EmptyState } from '@/components/brand/Illustrations';
 import type { Notebook } from '@/types';
 
 interface Props { notebookId: string; onClose: () => void }
@@ -24,7 +24,7 @@ export default function PublicNotebookPage({ notebookId, onClose }: Props) {
       .finally(() => setLoading(false));
   }, [notebookId]);
 
-  if (loading) return <LoadingCat label="Membuka catatan…" />;
-  if (!notebook) return <MascotMessage mood="oops" title="Catatan tidak tersedia" action={<Button className="h-10" onClick={onClose}>Kembali</Button>}>Catatan ini tidak ditemukan atau tidak lagi publik.</MascotMessage>;
+  if (loading) return <Loading label="Membuka notebook…" />;
+  if (!notebook) return <EmptyState title="Notebook tidak tersedia" action={<Button className="h-10" onClick={onClose}>Kembali</Button>}>Notebook ini tidak ditemukan atau tidak lagi publik.</EmptyState>;
   return <NotebookViewer notebook={notebook} originUsername={origin} onBack={onClose} />;
 }

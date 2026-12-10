@@ -18,7 +18,7 @@ export default function ImportModal({ isOpen, onClose, onImport }: Props) {
 
   const parseFile = async (file: File) => {
     setError('');
-    if (!file.name.toLowerCase().endsWith('.json')) { setError('Pilih file berformat .json (hasil Ekspor dari Vokaloop).'); return; }
+    if (!file.name.toLowerCase().endsWith('.json')) { setError('Pilih file berformat .json (hasil Ekspor dari notecatus).'); return; }
     try {
       const data = JSON.parse(await file.text());
       const items = (Array.isArray(data) ? data : [data])
@@ -32,11 +32,11 @@ export default function ImportModal({ isOpen, onClose, onImport }: Props) {
           targetLang: it.targetLang || 'id-ID',
           globalLang: it.globalLang || 'en-US',
         }));
-      if (!items.length) { setError('File ini tidak berisi catatan Vokaloop yang valid.'); return; }
+      if (!items.length) { setError('File ini tidak berisi notebook notecatus yang valid.'); return; }
       await onImport(items);
       onClose();
     } catch {
-      setError('File tidak bisa dibaca. Pastikan itu file JSON dari Vokaloop.');
+      setError('File tidak bisa dibaca. Pastikan itu file JSON dari notecatus.');
     }
   };
 
@@ -44,8 +44,8 @@ export default function ImportModal({ isOpen, onClose, onImport }: Props) {
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-extrabold">Impor catatan</DialogTitle>
-          <DialogDescription>Unggah file .json yang pernah kamu ekspor dari Vokaloop.</DialogDescription>
+          <DialogTitle className="font-heading text-lg">Impor notebook</DialogTitle>
+          <DialogDescription>Unggah file .json yang pernah kamu ekspor dari notecatus.</DialogDescription>
         </DialogHeader>
         <label
           className={cn('block cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-colors', dragOver ? 'border-primary bg-accent' : 'border-border hover:border-primary/50')}

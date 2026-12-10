@@ -4,8 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLeaderboard } from '@/hooks/useLeaderboard';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { MascotMessage } from '@/components/brand/Illustrations';
-import { Mascot } from '@/components/brand/Mascot';
+import { EmptyState } from '@/components/brand/Illustrations';
 
 const LEAGUES: Record<number, { name: string; icon: React.ReactNode; tint: string }> = {
   1: { name: 'Diamond', icon: <Gem className="h-6 w-6 text-primary" />, tint: 'bg-sky' },
@@ -13,7 +12,7 @@ const LEAGUES: Record<number, { name: string; icon: React.ReactNode; tint: strin
   3: { name: 'Silver', icon: <Medal className="h-6 w-6 text-muted-foreground" />, tint: 'bg-muted' },
   4: { name: 'Bronze', icon: <Medal className="h-6 w-6 text-peach" />, tint: 'bg-peach/30' },
 };
-const MEDALS = ['🥇', '🥈', '🥉'];
+const MEDALS = ['1', '2', '3'];
 
 export default function LeaderboardPage() {
   const { user, openAuth } = useAuth();
@@ -21,10 +20,10 @@ export default function LeaderboardPage() {
 
   if (!user) {
     return (
-      <MascotMessage mood="think" size={130} title="Liga butuh akun"
+      <EmptyState title="Liga butuh akun"
         action={<Button className="h-11 px-6 font-bold" onClick={() => openAuth('Masuk untuk ikut liga mingguan dan melihat peringkatmu.')}>Masuk / Daftar</Button>}>
         Kumpulkan poin dari quiz dan quest, lalu naik liga tiap minggu.
-      </MascotMessage>
+      </EmptyState>
     );
   }
 
@@ -34,9 +33,8 @@ export default function LeaderboardPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex items-center gap-4">
-        <Mascot mood="cheer" size={72} className="hidden shrink-0 sm:block" />
         <div>
-          <h1 className="flex items-center gap-2 font-heading text-3xl font-extrabold"><Trophy className="h-7 w-7 text-warning" /> Liga mingguan</h1>
+          <h1 className="flex items-center gap-2 font-heading text-3xl"><Trophy className="h-7 w-7 text-warning" /> Liga mingguan</h1>
           <p className="text-sm text-muted-foreground">Kumpulkan poin dari quiz dan quest. Tiga teratas naik liga.</p>
         </div>
       </div>
@@ -45,18 +43,18 @@ export default function LeaderboardPage() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-muted-foreground">Ligamu</p>
-            <p className="mt-0.5 flex items-center gap-2 font-heading text-2xl font-extrabold">{league.icon}{league.name}</p>
+            <p className="mt-0.5 flex items-center gap-2 font-heading text-2xl">{league.icon}{league.name}</p>
           </div>
           <div className="text-right">
             <p className="text-xs font-semibold text-muted-foreground">Grup {userGroup}</p>
-            <p className="font-heading text-lg font-extrabold">{loading ? '…' : `#${leaderboard?.userRank || '?'} dari ${total}`}</p>
+            <p className="font-heading text-lg">{loading ? '…' : `#${leaderboard?.userRank || '?'} dari ${total}`}</p>
           </div>
         </div>
         {!loading && leaderboard && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="rounded-full bg-background/70 px-3 py-1 font-bold">{leaderboard.userPoints} poin</span>
-            {leaderboard.userRank && leaderboard.userRank <= 3 && <span className="rounded-full bg-success/20 px-3 py-1 text-xs font-bold text-success">🎉 Zona naik liga</span>}
-            {leaderboard.userRank && leaderboard.userRank > total - 3 && leaderboard.userRank <= total && total > 3 && <span className="rounded-full bg-destructive/15 px-3 py-1 text-xs font-bold text-destructive">⚠️ Zona turun liga</span>}
+            {leaderboard.userRank && leaderboard.userRank <= 3 && <span className="rounded-full bg-success/20 px-3 py-1 text-xs font-bold text-success">Zona naik liga</span>}
+            {leaderboard.userRank && leaderboard.userRank > total - 3 && leaderboard.userRank <= total && total > 3 && <span className="rounded-full bg-destructive/15 px-3 py-1 text-xs font-bold text-destructive">Zona turun liga</span>}
           </div>
         )}
       </div>
@@ -66,7 +64,7 @@ export default function LeaderboardPage() {
           {[1, 2, 3, 4, 5].map((i) => <div key={i} className="flex items-center gap-3 px-4 py-3"><div className="h-8 w-8 animate-pulse rounded-full bg-muted" /><div className="h-4 w-32 animate-pulse rounded bg-muted" /></div>)}
         </div>
       ) : !leaderboard || leaderboard.users.length === 0 ? (
-        <MascotMessage mood="sleep" size={110} title="Belum ada peserta di ligamu">Selesaikan quiz atau quest untuk mulai mengumpulkan poin.</MascotMessage>
+        <EmptyState title="Belum ada peserta di ligamu">Selesaikan quiz atau quest untuk mulai mengumpulkan poin.</EmptyState>
       ) : (
         <ol className="divide-y overflow-hidden rounded-2xl border bg-card shadow-soft">
           {leaderboard.users.map((u, i) => {
@@ -82,7 +80,7 @@ export default function LeaderboardPage() {
                   <span className={cn('block truncate font-bold', me && 'text-primary')}>{me ? `Kamu (${u.full_name})` : u.full_name}</span>
                   <span className="block truncate text-xs text-muted-foreground">@{u.username}</span>
                 </span>
-                <span className="text-right"><span className="block font-heading font-extrabold">{u.points}</span><span className="text-[10px] text-muted-foreground">poin</span></span>
+                <span className="text-right"><span className="block font-heading">{u.points}</span><span className="text-[10px] text-muted-foreground">poin</span></span>
                 {top ? <ChevronUp className="h-4 w-4 shrink-0 text-success" /> : bottom && !me ? <ChevronDown className="h-4 w-4 shrink-0 text-destructive" /> : me ? <Minus className="h-4 w-4 shrink-0 text-muted-foreground" /> : <span className="w-4" />}
               </div>
             );

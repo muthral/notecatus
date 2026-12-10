@@ -13,7 +13,7 @@ import {
   Edit2, Check, X, Globe, User, Folder, ChevronDown, ChevronRight, Play, Flag
 } from 'lucide-react';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
-import { LoadingCat, MascotMessage } from '@/components/brand/Illustrations';
+import { Loading, EmptyState } from '@/components/brand/Illustrations';
 import type { Notebook } from '@/types';
 import { getFollowers, getFollowing, type FollowUser } from '@/services/follow';
 
@@ -168,12 +168,12 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const handleFollowChange = (f: boolean) => { setIsFollowing(f); setFollowersCount(p => f ? p + 1 : p - 1); };
 
   const isLoading = isOwnProfile ? ownLoading : otherLoading;
-  if (isOwnProfile && !user) return <MascotMessage mood="think" size={120} title="Masuk untuk melihat profilmu" action={<Button className="h-10 px-5 font-bold" onClick={() => openAuth('Masuk untuk melihat profil dan statistikmu.')}>Masuk / Daftar</Button>}>Profil menampilkan poin, streak, dan koleksi publikmu.</MascotMessage>;
-  if (isLoading) return <LoadingCat label="Memuat profil…" />;
+  if (isOwnProfile && !user) return <EmptyState title="Masuk untuk melihat profilmu" action={<Button className="h-10 px-5 font-bold" onClick={() => openAuth('Masuk untuk melihat profil dan statistikmu.')}>Masuk / Daftar</Button>}>Profil menampilkan poin, streak, dan folder publikmu.</EmptyState>;
+  if (isLoading) return <Loading label="Memuat profil…" />;
 
   const profileData = isOwnProfile ? ownProfile : otherProfile;
   const statsData = isOwnProfile ? ownStats : otherProfile?.stats;
-  if (!profileData) return <MascotMessage mood="oops" title="Pengguna tidak ditemukan" action={<Button variant="outline" className="h-10" onClick={() => navigate(-1)}>Kembali</Button>}>Username ini tidak ada atau sudah berubah.</MascotMessage>;
+  if (!profileData) return <EmptyState title="Pengguna tidak ditemukan" action={<Button variant="outline" className="h-10" onClick={() => navigate(-1)}>Kembali</Button>}>Username ini tidak ada atau sudah berubah.</EmptyState>;
 
   const stats = statsData;
   const leagueName = LEAGUE_NAMES[(stats?.current_league || 3) as keyof typeof LEAGUE_NAMES] || 'Silver';
@@ -221,7 +221,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         <p className="text-lg font-semibold mb-3">Statistik</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-card border rounded-xl p-4 text-center shadow-sm"><Star className="h-5 w-5 text-primary mx-auto mb-1" /><p className="text-xl font-bold">{stats?.total_points||0}</p><p className="text-[10px] text-muted-foreground uppercase">Poin</p></div>
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm"><BookOpen className="h-5 w-5 text-primary mx-auto mb-1" /><p className="text-xl font-bold">{totalNotebooks}</p><p className="text-[10px] text-muted-foreground uppercase">Catatan</p></div>
+          <div className="bg-card border rounded-xl p-4 text-center shadow-sm"><BookOpen className="h-5 w-5 text-primary mx-auto mb-1" /><p className="text-xl font-bold">{totalNotebooks}</p><p className="text-[10px] text-muted-foreground uppercase">Notebook</p></div>
           <div className={`bg-card border rounded-xl p-4 text-center shadow-sm ${leagueColor}`}><Medal className="h-5 w-5 mx-auto mb-1" /><p className="text-xl font-bold">{leagueName}</p><p className="text-[10px] text-muted-foreground uppercase">Liga</p></div>
           <div className="bg-card border rounded-xl p-4 text-center shadow-sm"><Flame className="h-5 w-5 text-peach mx-auto mb-1" /><p className="text-xl font-bold">{stats?.streak_days||0}</p><p className="text-[10px] text-muted-foreground uppercase">Streak</p></div>
         </div>

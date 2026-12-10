@@ -7,10 +7,10 @@ export default function DataDeletionPolicy() {
         <p>Last updated: July 2026</p>
 
         <h2 className="text-lg font-semibold text-foreground">How to Delete Your Data</h2>
-        <p>You can delete your data directly within the vokaloop app:</p>
+        <p>You can delete your data directly within the notecatus app:</p>
 
         <ol className="list-decimal list-inside space-y-2">
-          <li>Open the vokaloop app</li>
+          <li>Open the notecatus app</li>
           <li>Go to the <strong>Library</strong> page</li>
           <li>Find the notebook or data you want to delete</li>
           <li>Click the <strong>Delete</strong> button (trash icon) on the notebook card</li>
@@ -42,8 +42,8 @@ export default function DataDeletionPolicy() {
         <h2 className="text-lg font-semibold text-foreground">Contact Us</h2>
         <p>
           If you have any questions about data deletion, contact us at:
-          <a href="mailto:support@vokaloop.com" className="text-primary hover:underline ml-1">
-            support@vokaloop.com
+          <a href="mailto:support@notecatus.com" className="text-primary hover:underline ml-1">
+            support@notecatus.com
           </a>
         </p>
       </div>

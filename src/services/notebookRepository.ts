@@ -1,6 +1,6 @@
 // src/services/notebookRepository.ts
 import { supabase } from '@/lib/supabase';
-import { localNotebookHelper, makeDefaultContent } from '@/hooks/useLocalNotebook';
+import { localNotebookHelper, makeDefaultContent, type NewNotebookLangs } from '@/hooks/useLocalNotebook';
 import type { Notebook, NotebookMode } from '@/types';
 
 const isCloud = (userId?: string, id?: string) => !!userId && !(id ?? '').startsWith('local-');
@@ -38,17 +38,18 @@ export const notebookRepository = {
     return error ? null : data;
   },
 
-  async create(userId: string | undefined, title: string, mode: NotebookMode): Promise<Notebook> {
-    if (!userId) return localNotebookHelper.create(title, mode);
+  async create(userId: string | undefined, title: string, langs: NewNotebookLangs = {}): Promise<Notebook> {
+    if (!userId) return localNotebookHelper.create(title, langs);
+    const sourceLang = langs.sourceLang || 'en-US';
     return this.createWithContent(userId, {
-      title, mode, content: makeDefaultContent(mode),
-      sourceLang: 'en-US', targetLang: 'id-ID', globalLang: 'en-US',
+      title, mode: 'translate', content: makeDefaultContent(sourceLang),
+      sourceLang, targetLang: langs.targetLang || 'id-ID', globalLang: sourceLang,
     });
   },
 
   async createWithContent(userId: string | undefined, d: NotebookDraft): Promise<Notebook> {
     if (!userId) {
-      const nb = localNotebookHelper.create(d.title, d.mode);
+      const nb = localNotebookHelper.create(d.title, { sourceLang: d.sourceLang, targetLang: d.targetLang });
       return localNotebookHelper.update(nb.id, { content: d.content, sourceLang: d.sourceLang, targetLang: d.targetLang, globalLang: d.globalLang });
     }
     const { data, error } = await supabase
@@ -101,7 +102,7 @@ export const notebookRepository = {
     if (error) throw error;
   },
 
-  /** Jika notebook masih ada di koleksi publik, tetap publik; kalau tidak, jadikan privat. */
+  /** Jika notebook masih ada di folder publik, tetap publik; kalau tidak, jadikan privat. */
   async removeFromPublicView(notebookId: string, userId: string): Promise<void> {
     const { data: links } = await supabase.from('collection_notebooks').select('collection_id').eq('notebook_id', notebookId);
     const ids = (links ?? []).map((c) => c.collection_id);

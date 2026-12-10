@@ -1,73 +1,114 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/nunito";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/quicksand";
 
 @custom-variant dark (&:is(.dark *));
 
-/* ───────── Palet: netral hangat + sentuhan biru ───────── */
+/* ───────── Tema 1: Sage (terang) ───────── */
 :root {
-  --background: oklch(0.977 0.008 85);
-  --foreground: oklch(0.26 0.02 60);
-  --card: oklch(0.992 0.005 85);
-  --card-foreground: oklch(0.26 0.02 60);
-  --popover: oklch(0.992 0.005 85);
-  --popover-foreground: oklch(0.26 0.02 60);
-  --primary: oklch(0.56 0.16 262);
-  --primary-foreground: oklch(0.985 0.005 262);
-  --secondary: oklch(0.945 0.016 85);
-  --secondary-foreground: oklch(0.32 0.02 60);
-  --muted: oklch(0.955 0.011 85);
-  --muted-foreground: oklch(0.5 0.02 65);
-  --accent: oklch(0.935 0.04 258);
-  --accent-foreground: oklch(0.36 0.13 262);
-  --destructive: oklch(0.577 0.2 27);
-  --border: oklch(0.9 0.013 80);
-  --input: oklch(0.9 0.013 80);
-  --ring: oklch(0.62 0.14 262);
-  --sand: oklch(0.9 0.04 80);
-  --peach: oklch(0.86 0.07 45);
-  --sky: oklch(0.93 0.035 245);
-  --success: oklch(0.6 0.13 155);
-  --warning: oklch(0.75 0.14 75);
-  --paper: oklch(0.985 0.012 88);
-  --paper-line: oklch(0.88 0.03 80);
+  --vk-font-body: "Geist Variable", system-ui, sans-serif;
+  --vk-font-heading: "Fraunces Variable", Georgia, serif;
+  --background: #F5F2EA;
+  --foreground: #304236;
+  --card: #FAF9F6;
+  --card-foreground: #304236;
+  --popover: #FAF9F6;
+  --popover-foreground: #304236;
+  --primary: #30483B;
+  --primary-foreground: #F7F5EF;
+  --secondary: #EFEEE8;
+  --secondary-foreground: #304236;
+  --muted: #EFEEE8;
+  --muted-foreground: #85847C;
+  --accent: #E5E8DF;
+  --accent-foreground: #30483B;
+  --destructive: #B4493F;
+  --border: #E6E1D7;
+  --input: #E3DFD5;
+  --ring: #83917F;
+  --sand: #EEE8DD;
+  --peach: #EAE5D9;
+  --sky: #E8ECE5;
+  --success: #4F7A5A;
+  --warning: #A9803A;
+  --paper: #FAF9F6;
+  --paper-line: #ECE7DC;
+  --sidebar: #F2F0EA;
   --radius: 0.9rem;
-  --shadow-soft: 0 1px 2px oklch(0.3 0.03 60 / 0.06), 0 8px 24px -8px oklch(0.3 0.05 60 / 0.12);
+  --shadow-soft: 0 1px 2px rgb(48 66 54 / 0.05), 0 8px 24px -12px rgb(48 66 54 / 0.12);
 }
 
+/* ───────── Tema 2: Gelap ───────── */
 .dark {
-  --background: oklch(0.2 0.008 60);
-  --foreground: oklch(0.95 0.008 85);
-  --card: oklch(0.245 0.01 60);
-  --card-foreground: oklch(0.95 0.008 85);
-  --popover: oklch(0.245 0.01 60);
-  --popover-foreground: oklch(0.95 0.008 85);
-  --primary: oklch(0.7 0.13 258);
-  --primary-foreground: oklch(0.2 0.03 262);
-  --secondary: oklch(0.29 0.012 60);
-  --secondary-foreground: oklch(0.95 0.008 85);
-  --muted: oklch(0.27 0.01 60);
-  --muted-foreground: oklch(0.72 0.015 70);
-  --accent: oklch(0.32 0.05 258);
-  --accent-foreground: oklch(0.9 0.04 258);
-  --destructive: oklch(0.7 0.18 25);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.65 0.12 258);
-  --sand: oklch(0.32 0.03 75);
-  --peach: oklch(0.4 0.06 45);
-  --sky: oklch(0.3 0.04 250);
-  --success: oklch(0.72 0.13 155);
-  --warning: oklch(0.8 0.13 80);
-  --paper: oklch(0.235 0.012 70);
-  --paper-line: oklch(0.34 0.02 70);
-  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px -8px oklch(0 0 0 / 0.4);
+  --background: #161B17;
+  --foreground: #E8E6DF;
+  --card: #1D231F;
+  --card-foreground: #E8E6DF;
+  --popover: #1D231F;
+  --popover-foreground: #E8E6DF;
+  --primary: #A9C2AE;
+  --primary-foreground: #14201A;
+  --secondary: #242B26;
+  --secondary-foreground: #E8E6DF;
+  --muted: #242B26;
+  --muted-foreground: #9A9C93;
+  --accent: #2A342D;
+  --accent-foreground: #CFE0D3;
+  --destructive: #E07A6F;
+  --border: #2C342F;
+  --input: #333C36;
+  --ring: #6F8A76;
+  --sand: #272D27;
+  --peach: #2A2E28;
+  --sky: #232B25;
+  --success: #86B592;
+  --warning: #D2A95C;
+  --paper: #1D231F;
+  --paper-line: #2A322C;
+  --sidebar: #131814;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+}
+
+/* ───────── Tema 3: Pink pastel (font ikut berubah) ───────── */
+.pink {
+  --vk-font-body: "Quicksand Variable", system-ui, sans-serif;
+  --vk-font-heading: "Playfair Display Variable", Georgia, serif;
+  --background: #FFF4F7;
+  --foreground: #5A3A47;
+  --card: #FFFAFB;
+  --card-foreground: #5A3A47;
+  --popover: #FFFAFB;
+  --popover-foreground: #5A3A47;
+  --primary: #D66F93;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FCEAF0;
+  --secondary-foreground: #5A3A47;
+  --muted: #FCEAF0;
+  --muted-foreground: #A57C8A;
+  --accent: #FADDE7;
+  --accent-foreground: #A63F66;
+  --destructive: #C2455F;
+  --border: #F5D8E2;
+  --input: #F2D0DC;
+  --ring: #E597B3;
+  --sand: #FCEBE6;
+  --peach: #FADDE5;
+  --sky: #FDE7EF;
+  --success: #6E9F86;
+  --warning: #C99A57;
+  --paper: #FFFAFB;
+  --paper-line: #F9E3EA;
+  --sidebar: #FFEEF3;
+  --shadow-soft: 0 1px 2px rgb(214 111 147 / 0.06), 0 10px 26px -12px rgb(214 111 147 / 0.22);
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", system-ui, sans-serif;
-  --font-heading: "Nunito Variable", "Geist Variable", system-ui, sans-serif;
+  --font-sans: var(--vk-font-body);
+  --font-heading: var(--vk-font-heading);
+  --font-serif: var(--vk-font-heading);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -92,6 +133,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-paper: var(--paper);
+  --color-sidebar: var(--sidebar);
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
@@ -110,7 +152,8 @@
     padding-right: env(safe-area-inset-right);
     overscroll-behavior-y: none;
   }
-  h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; }
+  h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 500; letter-spacing: -0.015em; }
+  .pink h1, .pink h2, .pink h3, .pink h4 { font-weight: 600; letter-spacing: 0; }
   button, [role="button"] { cursor: pointer; }
   /* Teks tetap bisa dipilih di area konten; hanya UI (tombol) yang tidak. */
   button, nav { -webkit-user-select: none; user-select: none; }
@@ -148,30 +191,15 @@
 input[type="range"] { accent-color: var(--primary); }
 
 /* ───────── Animasi maskot & ilustrasi ───────── */
-@keyframes vk-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@keyframes vk-blink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-@keyframes vk-ear { 0%,88%,100% { transform: rotate(0); } 92% { transform: rotate(-6deg); } 96% { transform: rotate(3deg); } }
-@keyframes vk-tail { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
 @keyframes vk-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes vk-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes vk-wave { 0%,100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
 @keyframes vk-spin { to { transform: rotate(360deg); } }
-@keyframes vk-confetti { 0% { transform: translateY(-10%) rotate(0); opacity: 1; } 100% { transform: translateY(110vh) rotate(540deg); opacity: .9; } }
-@keyframes vk-zzz { 0% { opacity: 0; transform: translate(0,0) scale(.7); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(8px,-14px) scale(1.1); } }
-@keyframes vk-sparkle { 0%,100% { transform: scale(.4); opacity: 0; } 50% { transform: scale(1); opacity: 1; } }
 
-.vk-float { animation: vk-float 3.6s ease-in-out infinite; }
-.vk-blink { transform-box: fill-box; transform-origin: center; animation: vk-blink 5s infinite; }
-.vk-ear-l, .vk-ear-r { transform-box: fill-box; transform-origin: bottom center; animation: vk-ear 7s infinite; }
-.vk-ear-r { animation-delay: 1.6s; }
-.vk-tail { transform-box: fill-box; transform-origin: left bottom; animation: vk-tail 2.4s ease-in-out infinite; }
-.vk-pop { animation: vk-pop .45s cubic-bezier(.2,.9,.3,1.3) both; }
-.vk-rise { animation: vk-rise .5s ease-out both; }
-.vk-spin { animation: vk-spin 1.2s linear infinite; }
-.vk-zzz { animation: vk-zzz 2.4s ease-in-out infinite; }
-.vk-sparkle { transform-box: fill-box; transform-origin: center; animation: vk-sparkle 1.6s ease-in-out infinite; }
+.vk-pop { animation: vk-pop .25s ease-out both; }
+.vk-rise { animation: vk-rise .35s ease-out both; }
+.vk-spin { animation: vk-spin 1s linear infinite; }
 .vk-wave-bar { transform-origin: center bottom; animation: vk-wave 1s ease-in-out infinite; }
-.vk-confetti-piece { position: fixed; top: -12px; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; z-index: 80; animation: vk-confetti linear forwards; }
 .no-transitions * { transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {

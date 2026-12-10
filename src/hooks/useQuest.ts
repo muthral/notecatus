@@ -3,13 +3,10 @@ import { supabase } from '@/lib/supabase';
 import { countQuestions, MIN_QUIZ_QUESTIONS } from '@/utils/parseAudioBlocks';
 import type { Notebook } from '@/types';
 
-export const MAX_QUEST_PER_DAY = 10;
-export const MAX_NOTEBOOK_PER_DAY = 3;
-
 export interface TodayQuests { count: number; notebookCounts: Record<string, number> }
 
-export function useQuest(userId: string | undefined, isPremium = false) {
-  /** Koleksi quest yang dipilih (sudah dibersihkan dari koleksi yang telah dihapus). */
+export function useQuest(userId: string | undefined) {
+  /** Folder quest yang dipilih (sudah dibersihkan dari folder yang telah dihapus). */
   const getQuestCollections = useCallback(async (validIds: string[]): Promise<string[]> => {
     if (!userId) return [];
     const { data } = await supabase.from('profiles').select('quest_collections').eq('id', userId).maybeSingle();
@@ -37,24 +34,20 @@ export function useQuest(userId: string | undefined, isPremium = false) {
     return { count: data?.length ?? 0, notebookCounts };
   }, [userId]);
 
-  /** Pilih satu catatan acak dari koleksi terpilih, memakai data catatan yang sudah ada di memori (hemat query). */
-  const pickQuest = useCallback(async (collectionIds: string[], notebooks: Notebook[], today: TodayQuests): Promise<{ notebook: Notebook | null; message: string | null }> => {
-    if (!collectionIds.length) return { notebook: null, message: 'Pilih minimal satu koleksi dulu.' };
-    if (!isPremium && today.count >= MAX_QUEST_PER_DAY) return { notebook: null, message: `Batas ${MAX_QUEST_PER_DAY} quest hari ini tercapai. Lanjut lagi besok ya!` };
+  /** Pilih satu notebook acak dari folder terpilih, memakai data notebook yang sudah ada di memori (hemat query). */
+  const pickQuest = useCallback(async (collectionIds: string[], notebooks: Notebook[]): Promise<{ notebook: Notebook | null; message: string | null }> => {
+    if (!collectionIds.length) return { notebook: null, message: 'Pilih minimal satu folder dulu.' };
 
     const { data, error } = await supabase.from('collection_notebooks').select('notebook_id').in('collection_id', collectionIds);
     if (error) return { notebook: null, message: 'Gagal mengambil quest. Periksa koneksimu lalu coba lagi.' };
     const ids = new Set((data ?? []).map((r: any) => r.notebook_id));
-    if (!ids.size) return { notebook: null, message: 'Koleksi yang dipilih masih kosong.' };
+    if (!ids.size) return { notebook: null, message: 'Folder yang dipilih masih kosong.' };
 
     const eligible = notebooks.filter((n) => ids.has(n.id) && countQuestions(n.content) >= MIN_QUIZ_QUESTIONS);
-    if (!eligible.length) return { notebook: null, message: `Belum ada catatan dengan minimal ${MIN_QUIZ_QUESTIONS} soal di koleksi ini.` };
+    if (!eligible.length) return { notebook: null, message: `Belum ada notebook dengan minimal ${MIN_QUIZ_QUESTIONS} soal di folder ini.` };
 
-    const available = isPremium ? eligible : eligible.filter((n) => (today.notebookCounts[n.id] || 0) < MAX_NOTEBOOK_PER_DAY);
-    if (!available.length) return { notebook: null, message: `Tiap catatan dibatasi ${MAX_NOTEBOOK_PER_DAY}× per hari. Coba koleksi lain.` };
-
-    return { notebook: available[Math.floor(Math.random() * available.length)], message: null };
-  }, [isPremium]);
+    return { notebook: eligible[Math.floor(Math.random() * eligible.length)], message: null };
+  }, []);
 
   return { getQuestCollections, saveQuestCollections, getTodayQuests, pickQuest };
 }

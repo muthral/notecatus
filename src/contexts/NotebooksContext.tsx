@@ -1,25 +1,24 @@
 // src/contexts/NotebooksContext.tsx
-// Satu tempat untuk data catatan. Menggantikan state notebooks yang tersebar di App.tsx.
+// Satu tempat untuk data notebook. Menggantikan state notebooks yang tersebar di App.tsx.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { notebookRepository, type NotebookDraft } from '@/services/notebookRepository';
-import { localNotebookHelper } from '@/hooks/useLocalNotebook';
+import { localNotebookHelper, type NewNotebookLangs } from '@/hooks/useLocalNotebook';
 import { useToast } from '@/components/ui/toast';
-import type { Notebook, NotebookMode } from '@/types';
+import { GUEST_NOTEBOOK_LIMIT, limitsFor } from '@/lib/limits';
+import type { Notebook } from '@/types';
 
-export const FREE_NOTEBOOK_LIMIT = 50;
-export const GUEST_NOTEBOOK_LIMIT = 1;
 
 export type CreateCheck =
   | { ok: true }
-  | { ok: false; reason: 'guest-limit' | 'premium-count' | 'premium-mode' };
+  | { ok: false; reason: 'guest-limit' | 'limit' };
 
 interface Value {
   notebooks: Notebook[];
   loading: boolean;
   get: (id: string | null | undefined) => Notebook | null;
-  canCreate: (mode?: NotebookMode) => CreateCheck;
-  create: (title: string, mode: NotebookMode) => Promise<Notebook>;
+  canCreate: () => CreateCheck;
+  create: (title: string, langs: NewNotebookLangs) => Promise<Notebook>;
   save: (id: string, updates: Partial<Notebook>) => Promise<Notebook>;
   remove: (id: string) => Promise<void>;
   setPublic: (id: string, isPublic: boolean) => Promise<void>;
@@ -41,7 +40,7 @@ export function NotebooksProvider({ children }: { children: React.ReactNode }) {
     try {
       setNotebooks(await notebookRepository.getAll(userId));
     } catch (e) {
-      console.error('Gagal memuat catatan', e);
+      console.error('Gagal memuat notebook', e);
       setNotebooks([]);
     } finally {
       setLoading(false);
@@ -64,7 +63,7 @@ export function NotebooksProvider({ children }: { children: React.ReactNode }) {
               });
             }
             localNotebookHelper.clear();
-            if (!cancelled) toast('Draft-mu sudah tersimpan ke akunmu 🎉');
+            if (!cancelled) toast('Draft-mu sudah tersimpan ke akunmu');
           } catch (e) {
             console.error('Migrasi draft gagal', e);
           }
@@ -79,17 +78,13 @@ export function NotebooksProvider({ children }: { children: React.ReactNode }) {
 
   const get = useCallback((id?: string | null) => (id ? notebooks.find((n) => n.id === id) ?? null : null), [notebooks]);
 
-  const canCreate = useCallback((mode: NotebookMode = 'focus'): CreateCheck => {
+  const canCreate = useCallback((): CreateCheck => {
     if (!user) return notebooks.length >= GUEST_NOTEBOOK_LIMIT ? { ok: false, reason: 'guest-limit' } : { ok: true };
-    if (!user.is_premium) {
-      if (mode !== 'focus') return { ok: false, reason: 'premium-mode' };
-      if (notebooks.length >= FREE_NOTEBOOK_LIMIT) return { ok: false, reason: 'premium-count' };
-    }
-    return { ok: true };
+    return notebooks.length >= limitsFor(user.is_premium).notebooks ? { ok: false, reason: 'limit' } : { ok: true };
   }, [user, notebooks.length]);
 
-  const create = useCallback(async (title: string, mode: NotebookMode) => {
-    const nb = await notebookRepository.create(userId, title, mode);
+  const create = useCallback(async (title: string, langs: NewNotebookLangs) => {
+    const nb = await notebookRepository.create(userId, title, langs);
     setNotebooks((p) => [nb, ...p]);
     return nb;
   }, [userId]);

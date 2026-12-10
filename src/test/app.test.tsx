@@ -22,8 +22,8 @@ beforeEach(() => { cleanup(); localStorage.clear(); spoken.length = 0; });
 
 describe('utilitas', () => {
   it('parseBulk: mode kata + arti', () => {
-    expect(parseBulk('1. apple = apel\nbanana - pisang\ncherry\n', 'translate')).toEqual([['apple', 'apel'], ['banana', 'pisang'], ['cherry']]);
-    expect(parseBulk('- a\n\n* b', 'focus')).toEqual([['a'], ['b']]);
+    expect(parseBulk('1. apple = apel\nbanana - pisang\ncherry\n')).toEqual([['apple', 'apel'], ['banana', 'pisang'], ['cherry']]);
+    expect(parseBulk('- a\n\n* b')).toEqual([['a'], ['b']]);
   });
   it('urutan pemutaran mengikuti dokumen & terjemahan tidak dihitung soal', () => {
     const doc = { type: 'doc', content: [
@@ -36,65 +36,73 @@ describe('utilitas', () => {
 });
 
 describe('alur tamu', () => {
-  it('landing tidak langsung memutar & punya dua CTA jelas', async () => {
+  it('landing minimalis tanpa autoplay dan tanpa maskot', async () => {
     renderAt('/');
-    expect(await screen.findByText(/Mulai tulis catatan/)).toBeTruthy();
-    expect(screen.getByText(/Coba putar dulu/)).toBeTruthy();
+    expect(await screen.findByText('Mulai menulis')).toBeTruthy();
+    expect(screen.getByText('notecatus.')).toBeTruthy();
+    expect(document.querySelector('svg[aria-label*="Loop"]')).toBeNull();
     expect(spoken.length).toBe(0);
   });
 
-  it('CTA landing → halaman Catatan (bukan Play)', async () => {
+  it('CTA landing → halaman Notebook', async () => {
     renderAt('/');
-    fireEvent.click(await screen.findByText(/Mulai tulis catatan/));
-    expect(await screen.findByText('Catatanku')).toBeTruthy();
+    fireEvent.click(await screen.findByText('Mulai menulis'));
+    expect(await screen.findByText('Sudut kecilmu.')).toBeTruthy();
     expect(screen.getByText(/Kamu belum masuk/)).toBeTruthy();
   });
 
-  it('tamu: buat catatan → editor → Simpan meminta login', async () => {
+  it('tamu: buat notebook → 5 blok kosong tanpa terjemahan → Simpan meminta login', async () => {
     renderAt('/notes');
-    await screen.findByText('Belum ada catatan');
-    fireEvent.click(screen.getAllByText('Catatan baru')[0]);
-    fireEvent.change(await screen.findByLabelText('Judul'), { target: { value: 'Unit 1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Buat catatan' }));
-    expect(await screen.findByText(/Cara mengisi catatan/)).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem('vokaloop-notebooks')!)[0].title).toBe('Unit 1');
+    await screen.findByText('Belum ada notebook');
+    fireEvent.click(screen.getAllByText('+ Notebook baru')[0]);
+    fireEvent.change(await screen.findByLabelText('Nama notebook'), { target: { value: 'Unit 1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buat notebook' }));
+    expect(await screen.findByText(/cara mengisi/i)).toBeTruthy();
+    const saved = JSON.parse(localStorage.getItem('vokaloop-notebooks')!)[0];
+    expect(saved.title).toBe('Unit 1');
+    const blocks = saved.content.content.flatMap((p: any) => p.content.filter((n: any) => n.type === 'audioBlock'));
+    expect(blocks.length).toBe(5);
+    expect(blocks.every((b: any) => b.attrs.audioType === 'vocabulary')).toBe(true);
     fireEvent.click(screen.getAllByText('Simpan')[0]);
-    expect(await screen.findByText(/Masuk untuk menyimpan catatan ke akunmu/)).toBeTruthy();
+    expect(await screen.findByText(/Masuk untuk menyimpan notebook ke akunmu/)).toBeTruthy();
   });
 
-  it('tamu hanya boleh 1 catatan: yang kedua meminta login', async () => {
+  it('tamu hanya boleh 1 notebook', async () => {
     renderAt('/notes');
-    await screen.findByText('Belum ada catatan');
-    fireEvent.click(screen.getAllByText('Catatan baru')[0]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Buat catatan' }));
-    await screen.findByText(/Cara mengisi catatan/);
+    await screen.findByText('Belum ada notebook');
+    fireEvent.click(screen.getAllByText('+ Notebook baru')[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat notebook' }));
+    await screen.findByText(/cara mengisi/i);
     cleanup();
     renderAt('/notes');
-    await screen.findByText(/0 kata/); // kartu catatan draft sudah termuat
-    fireEvent.click(screen.getAllByText('Catatan baru')[0]);
-    expect(await screen.findByText(/Tamu bisa menyimpan 1 catatan/)).toBeTruthy();
+    await screen.findByText(/0 kata/);
+    fireEvent.click(screen.getAllByText('+ Notebook baru')[0]);
+    expect(await screen.findByText(/Tamu bisa menyimpan 1 notebook/)).toBeTruthy();
   });
 
-  it('Play: ketik bebas lalu putar membacakan kata pertama, lanjut otomatis, dan berulang', async () => {
+  it('pemutar audio di dalam notebook: putar, lanjut otomatis, mengulang; pengaturan di ikon kecil', async () => {
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'audioBlock', attrs: { word: 'Haus', audioType: 'vocabulary', lang: 'de-DE', pairId: 'a' } },
+      { type: 'audioBlock', attrs: { word: 'rumah', audioType: 'translation', lang: 'id-ID', pairId: 'a' } },
+    ] }] };
+    localStorage.setItem('vokaloop-notebooks', JSON.stringify([{ id: 'local-9', user_id: 'guest', title: 'DE', mode: 'translate', content: doc, sourceLang: 'de-DE', targetLang: 'id-ID', globalLang: 'de-DE', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }]));
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderAt('/play');
-    const box = await screen.findByLabelText('Kata yang akan diputar');
-    fireEvent.change(box, { target: { value: 'apple\nbanana' } });
-    await screen.findByText(/2 kata siap diputar/);
-    fireEvent.click(screen.getByLabelText('Putar'));
+    renderAt('/notes/local-9');
+    fireEvent.click(await screen.findByLabelText('Pengaturan audio'));
+    fireEvent.click(screen.getByText('2x'));
+    fireEvent.click(await screen.findByLabelText('Putar audio'));
     await act(async () => { await vi.advanceTimersByTimeAsync(100); });
-    expect(spoken.map((s) => s.text)).toEqual(['apple']);
+    expect(spoken[0]).toMatchObject({ text: 'Haus', lang: 'de-DE', rate: 2 });
     await act(async () => { spoken[0].end(); await vi.advanceTimersByTimeAsync(1100); });
-    expect(spoken.map((s) => s.text)).toEqual(['apple', 'banana']);
+    expect(spoken[1]).toMatchObject({ text: 'rumah', lang: 'id-ID' });
     await act(async () => { spoken[1].end(); await vi.advanceTimersByTimeAsync(1100); });
-    expect(spoken.map((s) => s.text)).toEqual(['apple', 'banana', 'apple']); // loop
+    expect(spoken[2].text).toBe('Haus'); // mengulang
     vi.useRealTimers();
   });
 
-  it('Play: kecepatan >1x terkunci untuk non-premium', async () => {
+  it('tidak ada halaman Play; /play mengarah ke Notebook', async () => {
     renderAt('/play');
-    fireEvent.click(await screen.findByText('2x'));
-    expect(await screen.findByText('Vokaloop Premium')).toBeTruthy();
+    expect(await screen.findByText('Sudut kecilmu.')).toBeTruthy();
   });
 
   it('Quest & Liga meminta login', async () => {
@@ -105,23 +113,33 @@ describe('alur tamu', () => {
     expect(await screen.findByText('Liga butuh akun')).toBeTruthy();
   });
 
-  it('quiz: kosong → pesan, tidak crash', async () => {
+  it('quiz tidak ditemukan tidak crash', async () => {
     renderAt('/quiz/tidak-ada');
-    expect(await screen.findByText('Catatan tidak ditemukan')).toBeTruthy();
+    expect(await screen.findByText('Notebook tidak ditemukan')).toBeTruthy();
   });
 
-  it('quiz tamu: isi benar semua → skor 100%, ajak login, retry = latihan', async () => {
+  it('quiz tamu: skor 100%, ajak login, retry = latihan', async () => {
     const words = ['apple', 'banana', 'cherry', 'date', 'elder'];
-    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Buah: ' }, ...words.map((w) => ({ type: 'audioBlock', attrs: { word: w, audioType: 'vocabulary', lang: 'en-US' } }))] }] };
-    localStorage.setItem('vokaloop-notebooks', JSON.stringify([{ id: 'local-1', user_id: 'guest', title: 'Buah', mode: 'focus', content: doc, sourceLang: 'en-US', targetLang: 'id-ID', globalLang: 'en-US', created_at: '', updated_at: '' }]));
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: words.map((w) => ({ type: 'audioBlock', attrs: { word: w, audioType: 'vocabulary', lang: 'en-US' } })) }] };
+    localStorage.setItem('vokaloop-notebooks', JSON.stringify([{ id: 'local-1', user_id: 'guest', title: 'Buah', mode: 'translate', content: doc, sourceLang: 'en-US', targetLang: 'id-ID', globalLang: 'en-US', created_at: '', updated_at: '' }]));
     renderAt('/quiz/local-1');
     const inputs = await screen.findAllByLabelText(/Jawaban \d dari 5/);
-    expect(inputs.length).toBe(5);
-    inputs.forEach((el, i) => fireEvent.change(el, { target: { value: i === 4 ? '  ELDER ' : words[i] } })); // spasi & huruf besar dimaafkan
+    inputs.forEach((el, i) => fireEvent.change(el, { target: { value: i === 4 ? '  ELDER ' : words[i] } }));
     fireEvent.click(screen.getByText('Periksa jawaban'));
-    expect(await screen.findByText(/5 dari 5 benar · 100%/)).toBeTruthy();
+    expect(await screen.findByText(/5 dari 5 benar/)).toBeTruthy();
     expect(screen.getByText(/Masuk dulu/)).toBeTruthy();
     fireEvent.click(screen.getByText(/Coba lagi \(latihan\)/));
     expect((await screen.findAllByLabelText(/Jawaban \d dari 5/)).length).toBe(5);
+  });
+
+  it('tema pink: kelas ter-set dan tersimpan', async () => {
+    const { setTheme } = await import('@/hooks/useTheme');
+    setTheme('pink');
+    expect(document.documentElement.classList.contains('pink')).toBe(true);
+    expect(localStorage.getItem('theme')).toBe('pink');
+    setTheme('dark');
+    expect(document.documentElement.classList.contains('pink')).toBe(false);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    setTheme('light');
   });
 });

@@ -1,4 +1,4 @@
-// src/services/quiz.ts — pencatatan hasil quiz/quest (kontrak RPC Supabase tidak berubah).
+// src/services/quiz.ts — pennotebook hasil quiz/quest (kontrak RPC Supabase tidak berubah).
 import { supabase } from '@/lib/supabase';
 
 const dateStr = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }).format(d);

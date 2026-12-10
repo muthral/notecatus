@@ -110,7 +110,7 @@ export default function DeleteAccountPage() {
             You will receive a confirmation email once your account is deleted.
           </p>
           <p className="text-sm text-muted-foreground">
-            If you change your mind, please contact us at support@vokaloop.com
+            If you change your mind, please contact us at support@notecatus.com
           </p>
           <Button onClick={() => window.location.href = '/'}>Go to Home</Button>
         </div>

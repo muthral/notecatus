@@ -1,11 +1,11 @@
 {
-  "name": "Vokaloop",
-  "short_name": "Vokaloop",
+  "name": "notecatus",
+  "short_name": "notecatus",
   "description": "Catat kosakata, dengarkan berulang-ulang, lalu uji ingatanmu.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#faf7f2",
-  "theme_color": "#3e6fd9",
+  "background_color": "#F5F2EA",
+  "theme_color": "#30483B",
   "orientation": "portrait",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

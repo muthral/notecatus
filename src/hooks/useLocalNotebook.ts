@@ -1,5 +1,5 @@
 // src/hooks/useLocalNotebook.ts — draft milik tamu (belum login), disimpan di localStorage.
-import type { Notebook, NotebookMode } from '@/types';
+import type { Notebook } from '@/types';
 
 const STORAGE_KEY = 'vokaloop-notebooks';
 
@@ -16,56 +16,39 @@ function saveAll(notebooks: Notebook[]) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(notebooks)); } catch { /* quota / private mode */ }
 }
 
-export function makeDefaultContent(mode: NotebookMode, sourceLang = 'en-US', targetLang = 'id-ID') {
-  if (mode === 'custom') return { type: 'doc', content: [{ type: 'paragraph', content: [] }] };
+const space = { type: 'text', text: ' ' };
 
-  const sp = (t = '  ') => ({ type: 'text', text: t });
-  const rows = 5;
-
-  if (mode === 'translate') {
-    const stamp = Date.now();
-    return {
-      type: 'doc',
-      content: Array.from({ length: rows }, (_, i) => {
-        const pairId = `pair-${stamp}-${i}`;
-        return {
-          type: 'paragraph',
-          content: [
-            sp(' '),
-            { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: sourceLang, pairId } },
-            sp(' '),
-            { type: 'audioBlock', attrs: { word: '', audioType: 'translation', lang: targetLang, pairId } },
-            sp(' '),
-          ],
-        };
-      }),
-    };
-  }
-
+/** Notebook default: 5 baris, tiap baris satu blok kata (tanpa blok terjemahan). Terjemahan bisa ditambah kapan saja. */
+export function makeDefaultContent(sourceLang = 'en-US') {
+  const stamp = Date.now();
   return {
     type: 'doc',
-    content: Array.from({ length: rows }, () => ({
+    content: Array.from({ length: 5 }, (_, i) => ({
       type: 'paragraph',
-      content: [sp(), { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: sourceLang, pairId: '' } }, sp()],
+      content: [space, { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: sourceLang, pairId: `pair-${stamp}-${i}` } }, space],
     })),
   };
 }
+
+export interface NewNotebookLangs { sourceLang?: string; targetLang?: string }
 
 export const localNotebookHelper = {
   getAll: loadAll,
   makeDefaultContent,
 
-  create: (title: string, mode: NotebookMode = 'focus'): Notebook => {
+  create: (title: string, langs: NewNotebookLangs = {}): Notebook => {
+    const sourceLang = langs.sourceLang || 'en-US';
+    const targetLang = langs.targetLang || 'id-ID';
     const now = new Date().toISOString();
     const nb: Notebook = {
       id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       user_id: 'guest',
       title,
-      mode,
-      content: makeDefaultContent(mode),
-      sourceLang: 'en-US',
-      targetLang: 'id-ID',
-      globalLang: 'en-US',
+      mode: 'translate',
+      content: makeDefaultContent(sourceLang),
+      sourceLang,
+      targetLang,
+      globalLang: sourceLang,
       is_published: false,
       is_public: false,
       share_id: null,

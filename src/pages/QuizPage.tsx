@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CheckCheck, Compass, Headphones, RotateCcw, Volume2, X, Check } from 'lucide-react';
+import { ArrowLeft, CheckCheck, RotateCcw, Volume2, X, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
@@ -9,9 +9,7 @@ import { useToast } from '@/components/ui/toast';
 import { recordQuizResult } from '@/services/quiz';
 import { MIN_QUIZ_QUESTIONS } from '@/utils/parseAudioBlocks';
 import { speakOnce } from '@/utils/speak';
-import { Mascot, type MascotMood } from '@/components/brand/Mascot';
-import { Fish, LoadingCat, MascotMessage } from '@/components/brand/Illustrations';
-import { Confetti } from '@/components/brand/Confetti';
+import { Loading, EmptyState } from '@/components/brand/Illustrations';
 
 type Seg =
   | { k: 'text'; text: string; bold?: boolean; italic?: boolean }
@@ -65,15 +63,15 @@ export default function QuizPage() {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const checkBtn = useRef<HTMLButtonElement>(null);
 
-  if (loading) return <LoadingCat label="Menyiapkan soal…" />;
+  if (loading) return <Loading label="Menyiapkan soal…" />;
   if (!nb) return (
-    <MascotMessage mood="oops" title="Catatan tidak ditemukan" action={<Button className="h-10" onClick={() => navigate('/notes')}>Kembali</Button>}>Quiz ini tidak bisa dibuka.</MascotMessage>
+    <EmptyState title="Notebook tidak ditemukan" action={<Button className="h-10" onClick={() => navigate('/notes')}>Kembali</Button>}>Quiz ini tidak bisa dibuka.</EmptyState>
   );
   if (total === 0) return (
-    <MascotMessage mood="think" title="Belum ada soal" action={<Button className="h-10" onClick={() => navigate(`/notes/${nb.id}/edit`)}>Isi catatan</Button>}>Tambahkan kata ke catatan ini dulu supaya bisa diuji.</MascotMessage>
+    <EmptyState title="Belum ada soal" action={<Button className="h-10" onClick={() => navigate(`/notes/${nb.id}/edit`)}>Isi notebook</Button>}>Tambahkan kata ke notebook ini dulu supaya bisa diuji.</EmptyState>
   );
   if (isQuest && total < MIN_QUIZ_QUESTIONS) return (
-    <MascotMessage mood="oops" title="Soalnya kurang dari 5" action={<Button className="h-10" onClick={() => navigate('/quest')}>Kembali ke Quest</Button>}>Quest butuh minimal {MIN_QUIZ_QUESTIONS} soal di catatan ini.</MascotMessage>
+    <EmptyState title="Soalnya kurang dari 5" action={<Button className="h-10" onClick={() => navigate('/quest')}>Kembali ke Quest</Button>}>Quest butuh minimal {MIN_QUIZ_QUESTIONS} soal di notebook ini.</EmptyState>
   );
 
   const val = (i: number) => values[i] ?? '';
@@ -81,7 +79,6 @@ export default function QuizPage() {
   const correctCount = submitted ? answers.filter((a, i) => norm(a.answer) === norm(val(i))).length : 0;
   const percent = Math.round((correctCount / total) * 100);
   const eligibleForPoints = total >= MIN_QUIZ_QUESTIONS && !!user && !practice;
-  const mood: MascotMood = !submitted ? 'think' : percent >= 80 ? 'cheer' : percent >= 50 ? 'happy' : 'oops';
   const headline = percent === 100 ? 'Sempurna!' : percent >= 80 ? 'Keren banget!' : percent >= 50 ? 'Lumayan, terus latih ya' : 'Jangan menyerah, coba lagi yuk';
 
   const submit = async () => {
@@ -114,46 +111,36 @@ export default function QuizPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-24">
-      {submitted && percent >= 80 && <Confetti />}
-
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="icon-lg" aria-label="Kembali" onClick={() => navigate(isQuest ? '/quest' : `/notes/${nb.id}`)}><ArrowLeft className="h-5 w-5" /></Button>
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary">{isQuest ? <><Compass className="h-3.5 w-3.5" /> Quest · poin ×5</> : <>Quiz{practice && ' · latihan'}</>}</p>
-          <h1 className="truncate font-heading text-xl font-extrabold">{nb.title}</h1>
+          <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">{isQuest ? 'QUEST · POIN ×5' : `QUIZ${practice ? ' · LATIHAN' : ''}`}</p>
+          <h1 className="truncate font-heading text-2xl">{nb.title}</h1>
         </div>
       </div>
 
       {!submitted ? (
-        <div className="flex items-center gap-4 rounded-2xl border bg-sky p-4">
-          <Mascot mood="think" size={64} className="shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">Isi kata yang hilang</p>
-            <p className="text-xs text-muted-foreground">Tiap kotak kosong adalah satu kata dari catatanmu. Ketuk <Volume2 className="inline h-3 w-3" /> untuk mendengar kata itu{answers.length && lines.flat().some((s) => s.k === 'clue') ? '. Kata bertanda biru muda adalah petunjuk (artinya).' : '.'} Tekan Enter untuk pindah ke kotak berikutnya.</p>
-            <div className="mt-2 flex items-center gap-2" aria-label={`${filled} dari ${total} terisi`}>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(filled / total) * 100}%` }} /></div>
-              <span className="text-xs font-bold tabular-nums">{filled}/{total}</span>
-            </div>
+        <div className="rounded-2xl border bg-card p-5">
+          <p className="text-sm font-semibold">Isi kata yang hilang</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Tiap kotak kosong adalah satu kata dari notebook-mu. Ketuk <Volume2 className="inline h-3 w-3" /> untuk mendengar kata itu. Teks pada label abu-abu adalah petunjuk (terjemahannya). Enter pindah ke kotak berikutnya.</p>
+          <div className="mt-3 flex items-center gap-3" aria-label={`${filled} dari ${total} terisi`}>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(filled / total) * 100}%` }} /></div>
+            <span className="text-xs tabular-nums text-muted-foreground">{filled}/{total}</span>
           </div>
         </div>
       ) : (
-        <div className="vk-pop rounded-3xl border bg-card p-5 text-center shadow-soft">
-          <Mascot mood={mood} size={110} className="mx-auto" />
-          <h2 className="mt-2 font-heading text-2xl font-extrabold">{headline}</h2>
-          <p className="text-muted-foreground">{correctCount} dari {total} benar · {percent}%</p>
-          {eligibleForPoints && (
-            <p className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-warning/20 px-4 py-1.5 font-bold">
-              <Fish size={22} /> +{earned} poin {isQuest && <span className="text-xs">(×5 quest)</span>} {saving && <span className="text-xs font-normal text-muted-foreground">menyimpan…</span>}
-            </p>
-          )}
-          {!user && <p className="mt-3 text-sm text-muted-foreground">Mau dapat poin & ikut liga? <button className="font-bold text-primary hover:underline" onClick={() => openAuth('Masuk untuk mengumpulkan poin dari quiz.')}>Masuk dulu</button></p>}
-          {user && total < MIN_QUIZ_QUESTIONS && <p className="mt-3 text-sm text-muted-foreground">Poin butuh minimal {MIN_QUIZ_QUESTIONS} soal di satu catatan.</p>}
-          {user && practice && <p className="mt-3 text-sm text-muted-foreground">Percobaan ulang adalah latihan, jadi tidak menambah poin.</p>}
-          {saveFailed && <p className="mt-3 text-sm text-destructive">Poin belum tersimpan. Pastikan internet aktif.</p>}
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button variant="outline" className="h-11 gap-2 font-bold" onClick={retry}><RotateCcw className="h-4 w-4" /> Coba lagi (latihan)</Button>
-            <Button variant="outline" className="h-11 gap-2 font-bold" onClick={() => navigate(`/play?nb=${nb.id}`)}><Headphones className="h-4 w-4" /> Dengarkan lagi</Button>
-            <Button className="h-11 gap-2 font-bold" onClick={() => navigate(isQuest ? '/quest' : '/notes')}>{isQuest ? 'Kembali ke Quest' : 'Selesai'}</Button>
+        <div className="rounded-2xl bg-primary p-7 text-primary-foreground">
+          <p className="text-[10px] tracking-[0.2em] opacity-70">HASIL</p>
+          <h2 className="mt-2 font-heading text-4xl">{percent}%</h2>
+          <p className="mt-1 text-sm opacity-80">{headline} · {correctCount} dari {total} benar</p>
+          {eligibleForPoints && <p className="mt-4 inline-block rounded-full bg-background/15 px-4 py-1.5 text-sm font-semibold">+{earned} poin{isQuest && ' (quest ×5)'}{saving && ' · menyimpan…'}</p>}
+          {!user && <p className="mt-4 text-sm opacity-90">Mau dapat poin dan ikut liga? <button className="font-semibold underline" onClick={() => openAuth('Masuk untuk mengumpulkan poin dari quiz.')}>Masuk dulu</button></p>}
+          {user && total < MIN_QUIZ_QUESTIONS && <p className="mt-4 text-sm opacity-80">Poin butuh minimal {MIN_QUIZ_QUESTIONS} soal di satu notebook.</p>}
+          {user && practice && <p className="mt-4 text-sm opacity-80">Percobaan ulang adalah latihan, jadi tidak menambah poin.</p>}
+          {saveFailed && <p className="mt-4 text-sm">Poin belum tersimpan. Pastikan internet aktif.</p>}
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button className="h-11 gap-2 bg-background font-semibold text-foreground hover:bg-background/90" onClick={retry}><RotateCcw className="h-4 w-4" /> Coba lagi (latihan)</Button>
+            <Button variant="ghost" className="h-11 text-primary-foreground hover:bg-background/10 hover:text-primary-foreground" onClick={() => navigate(isQuest ? '/quest' : '/notes')}>{isQuest ? 'Kembali ke Quest' : 'Selesai'}</Button>
           </div>
         </div>
       )}
@@ -192,7 +179,7 @@ export default function QuizPage() {
 
       {submitted && wrong.length > 0 && (
         <section className="rounded-2xl border bg-card p-4">
-          <h2 className="font-heading text-base font-extrabold">Yang perlu diulang</h2>
+          <h2 className="font-heading text-xl">Yang perlu diulang</h2>
           <ul className="mt-2 space-y-1.5">
             {wrong.map((w) => (
               <li key={w.i} className="flex items-center gap-2 text-sm">

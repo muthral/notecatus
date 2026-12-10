@@ -24,7 +24,7 @@ const LEAGUE_NAMES: Record<number, string> = {
   1: '💎 Diamond',
   2: '⭐ Gold',
   3: '🔶 Silver',
-  4: '🥉 Bronze',
+  4: '3 Bronze',
 };
 
 export function useLeaderboard(userId: string | undefined) {

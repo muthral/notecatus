@@ -10,7 +10,7 @@ interface Props {
   isOpen: boolean;
   notebookTitle: string;
   collections: Collection[];
-  /** koleksi yang sudah berisi catatan ini */
+  /** folder yang sudah berisi notebook ini */
   memberOf: string[];
   canCreate: boolean;
   onToggle: (collectionId: string, add: boolean) => void;
@@ -30,7 +30,7 @@ export default function AddToCollectionModal({ isOpen, notebookTitle, collection
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-extrabold">Masukkan ke koleksi</DialogTitle>
+          <DialogTitle className="font-heading text-lg">Masukkan ke folder</DialogTitle>
           <DialogDescription className="truncate">{notebookTitle}</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
@@ -44,16 +44,16 @@ export default function AddToCollectionModal({ isOpen, notebookTitle, collection
               </button>
             );
           })}
-          {collections.length === 0 && <p className="text-sm text-muted-foreground">Belum ada koleksi. Koleksi mengelompokkan catatan, dan dipakai untuk Quest.</p>}
+          {collections.length === 0 && <p className="text-sm text-muted-foreground">Belum ada folder. Folder mengelompokkan notebook dan dipakai untuk Quest.</p>}
         </div>
         {creating ? (
           <div className="flex gap-2">
-            <Input autoFocus className="h-10" value={name} placeholder="Nama koleksi" maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
+            <Input autoFocus className="h-10" value={name} placeholder="Nama folder" maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
             <Button className="h-10" onClick={create} disabled={!name.trim()}>Buat</Button>
           </div>
         ) : (
           <Button variant="outline" className="h-10 gap-1.5" onClick={() => (canCreate ? setCreating(true) : onUpgrade())}>
-            <Plus className="h-4 w-4" /> Koleksi baru {!canCreate && <span className="text-xs text-muted-foreground">(Premium)</span>}
+            <Plus className="h-4 w-4" /> Folder baru {!canCreate && <span className="text-xs text-muted-foreground">(batas tercapai)</span>}
           </Button>
         )}
       </DialogContent>

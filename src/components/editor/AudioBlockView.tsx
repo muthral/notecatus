@@ -1,19 +1,14 @@
 // src/components/editor/AudioBlockView.tsx
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2 } from 'lucide-react';
+import { Languages, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { speakOnce } from '@/utils/speak';
 
-const FLAGS: Record<string, string> = {
-  'en-US': '🇺🇸', 'de-DE': '🇩🇪', 'zh-CN': '🇨🇳', 'ja-JP': '🇯🇵', 'id-ID': '🇮🇩', 'es-ES': '🇪🇸',
-  'fr-FR': '🇫🇷', 'it-IT': '🇮🇹', 'ru-RU': '🇷🇺', 'ar-SA': '🇸🇦', 'ko-KR': '🇰🇷', 'pt-BR': '🇧🇷',
-};
-
 const COLORS: Record<string, string> = {
-  vocabulary: 'bg-accent text-accent-foreground border-primary/30',
-  translation: 'bg-peach/40 text-foreground border-peach',
-  custom: 'bg-sand text-foreground border-border',
+  vocabulary: 'bg-accent text-accent-foreground border-primary/20',
+  translation: 'bg-sand text-foreground border-border',
+  custom: 'bg-muted text-foreground border-border',
 };
 
 /** Posisi semua blok audio di dokumen (berurutan). */
@@ -23,7 +18,7 @@ function blockPositions(editor: NodeViewProps['editor']) {
   return list;
 }
 
-export default function AudioBlockView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
+export default function AudioBlockView({ node, updateAttributes, editor, getPos, selected, extension }: NodeViewProps) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState<string>(node.attrs.word || '');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -32,12 +27,15 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
   const type: string = node.attrs.audioType || 'vocabulary';
   const lang: string = node.attrs.lang || '';
   const word: string = node.attrs.word || '';
+  const pairId: string = node.attrs.pairId || '';
+
+  // Bahasa terjemahan notebook diberikan editor lewat opsi extension.
+  const targetLang: string = (extension.options as any)?.getTargetLang?.() || 'id-ID';
 
   useEffect(() => { if (!editing) setText(word); }, [word, editing]);
 
   const preview = useCallback((e?: React.SyntheticEvent) => {
-    e?.stopPropagation();
-    e?.preventDefault();
+    e?.stopPropagation(); e?.preventDefault();
     const w = (editing ? text : word).trim();
     if (w) speakOnce(w, lang);
   }, [editing, text, word, lang]);
@@ -49,7 +47,6 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
     requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.select(); });
   }, [editable, word]);
 
-  // Blok kosong yang terpilih (mis. dari Enter di blok sebelumnya) langsung siap diketik.
   useEffect(() => { if (selected && editable && !editing && !word) startEdit(); }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const commit = useCallback((value: string) => {
@@ -63,27 +60,46 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
     const v = commit(value);
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     if (pos === undefined) return;
-    // Lanjut ke blok berikutnya; jika sudah di ujung dan kata terisi, tambah baris baru.
     requestAnimationFrame(() => {
       const list = blockPositions(editor);
       const idx = list.findIndex((b) => b.pos === pos);
       const next = list[idx + 1];
       if (next) { editor.chain().setNodeSelection(next.pos).run(); return; }
       if (!v) return;
-      const isPair = type === 'translation';
-      const mk = (t: string, pid: string) => ({ type: 'audioBlock', attrs: { word: '', audioType: t, lang: t === 'translation' ? lang : lang, pairId: pid } });
       const pid = `pair-${Date.now()}`;
-      const nodes = isPair
-        ? [{ type: 'text', text: ' ' }, { ...mk('vocabulary', pid), attrs: { word: '', audioType: 'vocabulary', lang: '', pairId: pid } }, { type: 'text', text: ' ' }, mk('translation', pid), { type: 'text', text: ' ' }]
-        : [{ type: 'text', text: ' ' }, mk(type, ''), { type: 'text', text: ' ' }];
-      editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph', content: nodes }).run();
+      editor.chain().insertContentAt(editor.state.doc.content.size, {
+        type: 'paragraph',
+        content: [{ type: 'text', text: ' ' }, { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: type === 'translation' ? '' : lang, pairId: pid } }, { type: 'text', text: ' ' }],
+      }).run();
       requestAnimationFrame(() => {
         const after = blockPositions(editor);
-        const target = isPair ? after[after.length - 2] : after[after.length - 1];
-        if (target) editor.chain().setNodeSelection(target.pos).run();
+        const last = after[after.length - 1];
+        if (last) editor.chain().setNodeSelection(last.pos).run();
       });
     });
   }, [commit, editor, getPos, lang, type]);
+
+  // Apakah kata ini sudah punya terjemahan? Jika belum, tampilkan tombol "tambah terjemahan".
+  const hasTranslation = (() => {
+    if (type !== 'vocabulary' || !pairId) return true;
+    let found = false;
+    editor.state.doc.descendants((n) => { if (n.type.name === 'audioBlock' && n.attrs.audioType === 'translation' && n.attrs.pairId === pairId) found = true; });
+    return found;
+  })();
+
+  const addTranslation = (e: React.MouseEvent) => {
+    e.stopPropagation(); e.preventDefault();
+    const pos = typeof getPos === 'function' ? getPos() : undefined;
+    if (pos === undefined) return;
+    const pid = pairId || `pair-${Date.now()}`;
+    const chain = editor.chain();
+    if (!pairId) chain.command(({ tr }) => { tr.setNodeAttribute(pos, 'pairId', pid); return true; });
+    chain.insertContentAt(pos + node.nodeSize, [{ type: 'text', text: ' ' }, { type: 'audioBlock', attrs: { word: '', audioType: 'translation', lang: targetLang, pairId: pid } }]).run();
+    requestAnimationFrame(() => {
+      const t = blockPositions(editor).find((b) => b.node.attrs.audioType === 'translation' && b.node.attrs.pairId === pid);
+      if (t) editor.chain().setNodeSelection(t.pos).run();
+    });
+  };
 
   return (
     <NodeViewWrapper
@@ -100,10 +116,7 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
     >
       {editing ? (
         <input
-          ref={inputRef}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => commit(text)}
+          ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => commit(text)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); goNext(text); }
             else if (e.key === 'Escape') { e.preventDefault(); setText(word); setEditing(false); editor.commands.focus(); }
@@ -111,18 +124,19 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
           }}
           className="m-0 h-[22px] w-auto min-w-[56px] border-none bg-transparent p-0 text-sm text-inherit outline-none"
           style={{ width: `${Math.max(text.length + 1, 6)}ch`, maxWidth: 220 }}
-          aria-label="Ketik kata"
-          placeholder="ketik kata"
+          aria-label={type === 'translation' ? 'Ketik terjemahan' : 'Ketik kata'}
+          placeholder={type === 'translation' ? 'terjemahan' : 'ketik kata'}
           maxLength={200}
         />
       ) : (
-        <span className={cn('min-w-[40px] max-w-[220px] truncate', !word && 'italic opacity-60')}>{word || 'ketik kata'}</span>
+        <span className={cn('min-w-[40px] max-w-[220px] truncate', !word && 'italic opacity-60')}>{word || (type === 'translation' ? 'terjemahan' : 'ketik kata')}</span>
       )}
-      {lang && <span className="text-xs leading-none" aria-hidden>{FLAGS[lang] || '🌐'}</span>}
       <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={preview} title="Dengarkan" aria-label={`Dengarkan ${word || 'kata'}`}
-        className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-60 hover:opacity-100">
-        <Volume2 className="h-3 w-3" />
-      </button>
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-60 hover:opacity-100"><Volume2 className="h-3 w-3" /></button>
+      {editable && !hasTranslation && (
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={addTranslation} title="Tambah terjemahan" aria-label="Tambah terjemahan"
+          className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-50 hover:opacity-100"><Languages className="h-3 w-3" /></button>
+      )}
     </NodeViewWrapper>
   );
 }

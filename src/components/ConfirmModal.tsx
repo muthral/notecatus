@@ -15,7 +15,7 @@ export default function ConfirmModal({ isOpen, onClose, onConfirm, title, descri
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[90vw] sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="line-clamp-2 break-words font-heading text-lg font-extrabold">{title}</DialogTitle>
+          <DialogTitle className="line-clamp-2 break-words font-heading text-lg">{title}</DialogTitle>
           <DialogDescription className="break-words">{description}</DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-2">
