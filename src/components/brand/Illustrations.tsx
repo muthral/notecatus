@@ -23,7 +23,7 @@ export function EmptyState({ title, children, action, className }: { title: stri
   );
 }
 
-export function Loading({ label = 'Memuat…' }: { label?: string }) {
+export function Loading({ label = '…' }: { label?: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-20" role="status" aria-live="polite">
       <span className="h-5 w-5 rounded-full border-2 border-border border-t-primary vk-spin" />

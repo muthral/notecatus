@@ -2,107 +2,118 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/fraunces";
-@import "@fontsource-variable/playfair-display";
-@import "@fontsource-variable/quicksand";
 
 @custom-variant dark (&:is(.dark *));
 
-/* ───────── Tema 1: Sage (terang) ───────── */
+/* ───────── Tema 1: Terang (hangat netral + hijau teduh) ───────── */
 :root {
   --vk-font-body: "Geist Variable", system-ui, sans-serif;
   --vk-font-heading: "Fraunces Variable", Georgia, serif;
-  --background: #F5F2EA;
-  --foreground: #304236;
-  --card: #FAF9F6;
-  --card-foreground: #304236;
-  --popover: #FAF9F6;
-  --popover-foreground: #304236;
+  --background: #F6F3EC;
+  --foreground: #2E3A33;
+  --card: #FCFBF8;
+  --card-foreground: #2E3A33;
+  --popover: #FCFBF8;
+  --popover-foreground: #2E3A33;
   --primary: #30483B;
   --primary-foreground: #F7F5EF;
-  --secondary: #EFEEE8;
-  --secondary-foreground: #304236;
-  --muted: #EFEEE8;
-  --muted-foreground: #85847C;
-  --accent: #E5E8DF;
+  --secondary: #EFEDE6;
+  --secondary-foreground: #2E3A33;
+  --muted: #EFEDE6;
+  --muted-foreground: #7E7F77;
+  --accent: #E6EAE2;
   --accent-foreground: #30483B;
   --destructive: #B4493F;
   --border: #E6E1D7;
   --input: #E3DFD5;
   --ring: #83917F;
-  --sand: #EEE8DD;
-  --peach: #EAE5D9;
-  --sky: #E8ECE5;
+  --tint-1: #EFE7D9;
+  --tint-2: #E1EAE3;
+  --tint-3: #E2E8EF;
+  --tint-4: #F1E1DC;
+  --sand: var(--tint-1);
+  --sky: var(--tint-2);
+  --peach: var(--tint-4);
   --success: #4F7A5A;
   --warning: #A9803A;
-  --paper: #FAF9F6;
-  --paper-line: #ECE7DC;
-  --sidebar: #F2F0EA;
+  --paper: #FCFBF8;
+  --paper-line: #EEE9DE;
+  --sidebar: #F1EEE6;
+  --art: url(/art/morning-dew.webp);
+  --glow-a: #DCE8DF;
+  --glow-b: #F1E2DA;
   --radius: 0.9rem;
   --shadow-soft: 0 1px 2px rgb(48 66 54 / 0.05), 0 8px 24px -12px rgb(48 66 54 / 0.12);
 }
 
-/* ───────── Tema 2: Gelap ───────── */
+/* ───────── Tema 2: Gelap (arang netral) ───────── */
 .dark {
-  --background: #161B17;
-  --foreground: #E8E6DF;
-  --card: #1D231F;
-  --card-foreground: #E8E6DF;
-  --popover: #1D231F;
-  --popover-foreground: #E8E6DF;
-  --primary: #A9C2AE;
-  --primary-foreground: #14201A;
-  --secondary: #242B26;
-  --secondary-foreground: #E8E6DF;
-  --muted: #242B26;
-  --muted-foreground: #9A9C93;
-  --accent: #2A342D;
-  --accent-foreground: #CFE0D3;
-  --destructive: #E07A6F;
-  --border: #2C342F;
-  --input: #333C36;
-  --ring: #6F8A76;
-  --sand: #272D27;
-  --peach: #2A2E28;
-  --sky: #232B25;
+  --background: #121214;
+  --foreground: #ECECEE;
+  --card: #1A1A1D;
+  --card-foreground: #ECECEE;
+  --popover: #1A1A1D;
+  --popover-foreground: #ECECEE;
+  --primary: #E6E6EA;
+  --primary-foreground: #131316;
+  --secondary: #202024;
+  --secondary-foreground: #ECECEE;
+  --muted: #202024;
+  --muted-foreground: #9B9BA4;
+  --accent: #28282D;
+  --accent-foreground: #F1F1F3;
+  --destructive: #E8796E;
+  --border: #29292E;
+  --input: #303036;
+  --ring: #62626E;
+  --tint-1: #24211B;
+  --tint-2: #1B2420;
+  --tint-3: #1B2029;
+  --tint-4: #271F22;
   --success: #86B592;
   --warning: #D2A95C;
-  --paper: #1D231F;
-  --paper-line: #2A322C;
-  --sidebar: #131814;
+  --paper: #1A1A1D;
+  --paper-line: #25252A;
+  --sidebar: #0F0F11;
+  --art: url(/art/night-sky.webp);
+  --glow-a: #1B2030;
+  --glow-b: #211B24;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
 }
 
-/* ───────── Tema 3: Pink pastel (font ikut berubah) ───────── */
+/* ───────── Tema 3: Pink (rose, peach, lilac) ───────── */
 .pink {
-  --vk-font-body: "Quicksand Variable", system-ui, sans-serif;
-  --vk-font-heading: "Playfair Display Variable", Georgia, serif;
-  --background: #FFF4F7;
-  --foreground: #5A3A47;
-  --card: #FFFAFB;
-  --card-foreground: #5A3A47;
-  --popover: #FFFAFB;
-  --popover-foreground: #5A3A47;
-  --primary: #D66F93;
+  --background: #FBF4F3;
+  --foreground: #5A3E43;
+  --card: #FFFBFA;
+  --card-foreground: #5A3E43;
+  --popover: #FFFBFA;
+  --popover-foreground: #5A3E43;
+  --primary: #DB8A94;
   --primary-foreground: #FFFFFF;
-  --secondary: #FCEAF0;
-  --secondary-foreground: #5A3A47;
-  --muted: #FCEAF0;
-  --muted-foreground: #A57C8A;
-  --accent: #FADDE7;
-  --accent-foreground: #A63F66;
+  --secondary: #F7ECEA;
+  --secondary-foreground: #5A3E43;
+  --muted: #F7ECEA;
+  --muted-foreground: #A08288;
+  --accent: #F8E4E3;
+  --accent-foreground: #8A4A55;
   --destructive: #C2455F;
-  --border: #F5D8E2;
-  --input: #F2D0DC;
-  --ring: #E597B3;
-  --sand: #FCEBE6;
-  --peach: #FADDE5;
-  --sky: #FDE7EF;
+  --border: #F0DEDD;
+  --input: #EBD6D6;
+  --ring: #DB8A94;
+  --tint-1: #FBE6E0;
+  --tint-2: #EDE6F3;
+  --tint-3: #E2EEE8;
+  --tint-4: #F8DDE2;
   --success: #6E9F86;
   --warning: #C99A57;
-  --paper: #FFFAFB;
-  --paper-line: #F9E3EA;
-  --sidebar: #FFEEF3;
-  --shadow-soft: 0 1px 2px rgb(214 111 147 / 0.06), 0 10px 26px -12px rgb(214 111 147 / 0.22);
+  --paper: #FFFBFA;
+  --paper-line: #F6E8E6;
+  --sidebar: #F8EDEC;
+  --art: url(/art/rose-gold.webp);
+  --glow-a: #F6DDE0;
+  --glow-b: #E9E1F1;
+  --shadow-soft: 0 1px 2px rgb(219 138 148 / 0.06), 0 10px 26px -12px rgb(219 138 148 / 0.22);
 }
 
 @theme inline {
@@ -127,6 +138,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-tint1: var(--tint-1);
+  --color-tint2: var(--tint-2);
+  --color-tint3: var(--tint-3);
+  --color-tint4: var(--tint-4);
   --color-sand: var(--sand);
   --color-peach: var(--peach);
   --color-sky: var(--sky);
@@ -151,9 +166,12 @@
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
     overscroll-behavior-y: none;
+    background-image:
+      radial-gradient(48rem 24rem at 92% -8%, color-mix(in srgb, var(--glow-a) 75%, transparent), transparent),
+      radial-gradient(40rem 22rem at -8% 6%, color-mix(in srgb, var(--glow-b) 70%, transparent), transparent);
+    background-attachment: fixed;
   }
   h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 500; letter-spacing: -0.015em; }
-  .pink h1, .pink h2, .pink h3, .pink h4 { font-weight: 600; letter-spacing: 0; }
   button, [role="button"] { cursor: pointer; }
   /* Teks tetap bisa dipilih di area konten; hanya UI (tombol) yang tidak. */
   button, nav { -webkit-user-select: none; user-select: none; }
@@ -182,6 +200,7 @@
 }
 
 /* ───────── Utilitas ───────── */
+.art { background-image: var(--art); background-size: cover; background-position: center; }
 .shadow-soft { box-shadow: var(--shadow-soft); }
 .text-balance { text-wrap: balance; }
 .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem); }

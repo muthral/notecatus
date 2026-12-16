@@ -4,6 +4,7 @@ export interface FollowUser {
   id: string;
   display_name: string;
   username: string;
+  avatar_url?: string | null;
   is_following?: boolean;
 }
 
@@ -84,7 +85,7 @@ export async function getFollowers(userId: string, currentUserId?: string): Prom
 
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, display_name, username")
+      .select("id, display_name, username, avatar_url")
       .in("id", followerIds);
 
     if (!profiles) return [];
@@ -112,6 +113,7 @@ export async function getFollowers(userId: string, currentUserId?: string): Prom
           id: id,
           display_name: profile?.display_name || "User",
           username: profile?.username || `user_${id.slice(0, 8)}`,
+          avatar_url: profile?.avatar_url ?? null,
           is_following: followingSet.has(id),
         };
       });
@@ -136,7 +138,7 @@ export async function getFollowing(userId: string): Promise<FollowUser[]> {
 
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, display_name, username")
+      .select("id, display_name, username, avatar_url")
       .in("id", followingIds);
 
     if (!profiles) return [];
@@ -150,6 +152,7 @@ export async function getFollowing(userId: string): Promise<FollowUser[]> {
           id: id,
           display_name: profile?.display_name || "User",
           username: profile?.username || `user_${id.slice(0, 8)}`,
+          avatar_url: profile?.avatar_url ?? null,
           is_following: true, // Di following list pasti sudah follow
         };
       });

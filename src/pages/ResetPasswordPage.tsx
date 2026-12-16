@@ -4,8 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
+import { useT } from '@/i18n';
 
 export default function ResetPasswordPage() {
+  const t = useT();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -19,25 +21,25 @@ export default function ResetPasswordPage() {
       if (error) throw error;
       setSuccess(true);
     } catch (err: any) {
-      setError(/session/i.test(err?.message || '') ? 'Tautan sudah kedaluwarsa. Minta tautan baru dari halaman Masuk → Lupa kata sandi.' : err?.message || 'Terjadi kesalahan. Coba lagi.');
+      setError(/session/i.test(err?.message || '') ? t('This link has expired. Request a new one from Sign in → Forgot password.') : err?.message || t('Something went wrong. Please try again.'));
     } finally { setLoading(false); }
   };
 
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center gap-4 py-6 text-center">
+    <div className="mx-auto flex max-w-sm flex-col gap-4 py-6">
       {success ? (
         <>
-          <h1 className="font-heading text-2xl">Kata sandi diperbarui!</h1>
-          <p className="text-muted-foreground">Kamu sudah bisa memakai kata sandi barumu.</p>
-          <Button render={<Link to="/notes" />} className="h-11 px-6 font-bold">Ke notebook-ku</Button>
+          <h1 className="font-heading text-3xl">{t('Password updated')}</h1>
+          <p className="text-muted-foreground">{t('You can now use your new password.')}</p>
+          <Button render={<Link to="/notes" />} className="h-11 px-6">{t('Go to notebooks')}</Button>
         </>
       ) : (
         <>
-          <div><h1 className="font-heading text-2xl">Atur ulang kata sandi</h1><p className="text-sm text-muted-foreground">Masukkan kata sandi barumu.</p></div>
+          <h1 className="font-heading text-3xl">{t('Reset password')}</h1>
           {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-          <form onSubmit={submit} className="w-full space-y-3 text-left">
-            <div className="space-y-1.5"><Label htmlFor="pw">Kata sandi baru</Label><Input id="pw" className="h-10" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required /><p className="text-xs text-muted-foreground">Minimal 6 karakter.</p></div>
-            <Button type="submit" className="h-10 w-full font-bold" disabled={loading}>{loading ? 'Menyimpan…' : 'Simpan kata sandi'}</Button>
+          <form onSubmit={submit} className="w-full space-y-3">
+            <div className="space-y-1.5"><Label htmlFor="pw">{t('New password')}</Label><Input id="pw" className="h-10" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required /><p className="text-xs text-muted-foreground">{t('At least 6 characters.')}</p></div>
+            <Button type="submit" className="h-10 w-full" disabled={loading}>{loading ? t('Please wait…') : t('Save password')}</Button>
           </form>
         </>
       )}

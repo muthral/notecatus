@@ -1,103 +1,80 @@
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronUp, Gem, Medal, Minus, Trophy, User } from 'lucide-react';
+import { ChevronDown, ChevronUp, Minus } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLeaderboard } from '@/hooks/useLeaderboard';
 import { Button } from '@/components/ui/button';
+import Avatar from '@/components/common/Avatar';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/brand/Illustrations';
+import { useT } from '@/i18n';
 
-const LEAGUES: Record<number, { name: string; icon: React.ReactNode; tint: string }> = {
-  1: { name: 'Diamond', icon: <Gem className="h-6 w-6 text-primary" />, tint: 'bg-sky' },
-  2: { name: 'Gold', icon: <Medal className="h-6 w-6 text-warning" />, tint: 'bg-sand' },
-  3: { name: 'Silver', icon: <Medal className="h-6 w-6 text-muted-foreground" />, tint: 'bg-muted' },
-  4: { name: 'Bronze', icon: <Medal className="h-6 w-6 text-peach" />, tint: 'bg-peach/30' },
+const LEAGUES: Record<number, { name: string; tint: string }> = {
+  1: { name: 'Diamond', tint: 'bg-tint3' },
+  2: { name: 'Gold', tint: 'bg-tint1' },
+  3: { name: 'Silver', tint: 'bg-secondary' },
+  4: { name: 'Bronze', tint: 'bg-tint4' },
 };
-const MEDALS = ['1', '2', '3'];
 
 export default function LeaderboardPage() {
+  const t = useT();
   const { user, openAuth } = useAuth();
-  const { leaderboard, loading, userLeague, userGroup } = useLeaderboard(user?.id);
+  const { leaderboard, loading, error, refetch, userLeague, userGroup } = useLeaderboard(user?.id);
 
   if (!user) {
     return (
-      <EmptyState title="Liga butuh akun"
-        action={<Button className="h-11 px-6 font-bold" onClick={() => openAuth('Masuk untuk ikut liga mingguan dan melihat peringkatmu.')}>Masuk / Daftar</Button>}>
-        Kumpulkan poin dari quiz dan quest, lalu naik liga tiap minggu.
+      <EmptyState title={t('Leaderboard requires an account')} action={<Button className="h-11 px-6" onClick={() => openAuth(t('Sign in to join the weekly league.'))}>{t('Sign in')}</Button>}>
+        {t('Earn points from quizzes and quests to move up each week.')}
       </EmptyState>
     );
   }
 
-  const league = LEAGUES[userLeague || 3] ?? LEAGUES[3];
+  const league = LEAGUES[userLeague] ?? LEAGUES[3];
   const total = leaderboard?.totalUsers ?? 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex items-center gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 font-heading text-3xl"><Trophy className="h-7 w-7 text-warning" /> Liga mingguan</h1>
-          <p className="text-sm text-muted-foreground">Kumpulkan poin dari quiz dan quest. Tiga teratas naik liga.</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <section>
+        <h1 className="mb-1 font-heading text-4xl tracking-tight">{t('Leaderboard')}</h1>
+        <p className="text-sm text-muted-foreground">{t('Weekly league. Resets every Monday.')}</p>
+      </section>
 
-      <div className={cn('rounded-3xl border p-5', league.tint)}>
+      <div className={cn('rounded-2xl border p-5', league.tint)}>
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground">Ligamu</p>
-            <p className="mt-0.5 flex items-center gap-2 font-heading text-2xl">{league.icon}{league.name}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs font-semibold text-muted-foreground">Grup {userGroup}</p>
-            <p className="font-heading text-lg">{loading ? '…' : `#${leaderboard?.userRank || '?'} dari ${total}`}</p>
-          </div>
+          <div><p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">{t('YOUR LEAGUE')}</p><p className="mt-1 font-heading text-3xl">{league.name}</p></div>
+          <div className="text-right"><p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">{t('GROUP {n}', { n: userGroup })}</p>
+            <p className="mt-1 font-heading text-xl">{loading ? '…' : t('#{rank} of {total}', { rank: leaderboard?.userRank ?? '–', total })}</p></div>
         </div>
-        {!loading && leaderboard && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <span className="rounded-full bg-background/70 px-3 py-1 font-bold">{leaderboard.userPoints} poin</span>
-            {leaderboard.userRank && leaderboard.userRank <= 3 && <span className="rounded-full bg-success/20 px-3 py-1 text-xs font-bold text-success">Zona naik liga</span>}
-            {leaderboard.userRank && leaderboard.userRank > total - 3 && leaderboard.userRank <= total && total > 3 && <span className="rounded-full bg-destructive/15 px-3 py-1 text-xs font-bold text-destructive">Zona turun liga</span>}
-          </div>
-        )}
+        {!loading && leaderboard && <p className="mt-3 text-sm"><b>{leaderboard.userPoints}</b> {t('points this week')}</p>}
       </div>
 
-      {loading ? (
-        <div className="divide-y overflow-hidden rounded-2xl border bg-card">
-          {[1, 2, 3, 4, 5].map((i) => <div key={i} className="flex items-center gap-3 px-4 py-3"><div className="h-8 w-8 animate-pulse rounded-full bg-muted" /><div className="h-4 w-32 animate-pulse rounded bg-muted" /></div>)}
-        </div>
+      {error ? (
+        <EmptyState title={t('Could not load the leaderboard')} action={<Button variant="outline" className="h-10" onClick={refetch}>{t('Retry')}</Button>} />
+      ) : loading ? (
+        <div className="divide-y overflow-hidden rounded-2xl border bg-card">{[1, 2, 3, 4, 5].map((i) => <div key={i} className="flex items-center gap-3 px-4 py-3"><div className="h-9 w-9 animate-pulse rounded-full bg-muted" /><div className="h-4 w-32 animate-pulse rounded bg-muted" /></div>)}</div>
       ) : !leaderboard || leaderboard.users.length === 0 ? (
-        <EmptyState title="Belum ada peserta di ligamu">Selesaikan quiz atau quest untuk mulai mengumpulkan poin.</EmptyState>
+        <EmptyState title={t('No participants yet')}>{t('Complete a quiz or quest to get on the board.')}</EmptyState>
       ) : (
-        <ol className="divide-y overflow-hidden rounded-2xl border bg-card shadow-soft">
+        <ol className="divide-y overflow-hidden rounded-2xl border bg-card">
           {leaderboard.users.map((u, i) => {
             const me = u.user_id === user.id;
             const rank = i + 1;
-            const top = rank <= 3;
-            const bottom = rank > total - 3 && rank <= total && total > 3;
+            const top = rank <= 3 && u.points > 0;
+            const bottom = total > 3 && rank > total - 3;
             const row = (
               <div className={cn('flex items-center gap-3 px-4 py-3 transition-colors', me ? 'bg-accent' : 'hover:bg-muted/50')}>
-                <span className="w-8 shrink-0 text-center">{MEDALS[i] ? <span className="text-xl">{MEDALS[i]}</span> : <span className={cn('text-sm font-bold', me ? 'text-primary' : 'text-muted-foreground')}>#{rank}</span>}</span>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted"><User className="h-4 w-4 text-muted-foreground" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className={cn('block truncate font-bold', me && 'text-primary')}>{me ? `Kamu (${u.full_name})` : u.full_name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">@{u.username}</span>
-                </span>
-                <span className="text-right"><span className="block font-heading">{u.points}</span><span className="text-[10px] text-muted-foreground">poin</span></span>
-                {top ? <ChevronUp className="h-4 w-4 shrink-0 text-success" /> : bottom && !me ? <ChevronDown className="h-4 w-4 shrink-0 text-destructive" /> : me ? <Minus className="h-4 w-4 shrink-0 text-muted-foreground" /> : <span className="w-4" />}
+                <span className="w-7 shrink-0 text-center text-sm font-semibold text-muted-foreground">{rank}</span>
+                <Avatar url={u.avatar_url} seed={u.user_id} name={u.full_name} size={36} />
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{u.full_name}{me && ` (${t('you')})`}</span><span className="block truncate text-xs text-muted-foreground">@{u.username}</span></span>
+                <span className="text-right"><span className="block font-heading text-lg">{u.points}</span></span>
+                {top ? <ChevronUp className="h-4 w-4 shrink-0 text-success" /> : bottom ? <ChevronDown className="h-4 w-4 shrink-0 text-destructive" /> : <Minus className="h-4 w-4 shrink-0 text-muted-foreground/40" />}
               </div>
             );
-            return <li key={u.user_id}>{me || !u.username ? row : <Link to={`/u/${u.username}`}>{row}</Link>}</li>;
+            return <li key={u.user_id}>{me ? row : <Link to={`/u/${u.username}`}>{row}</Link>}</li>;
           })}
         </ol>
       )}
 
-      <div className="rounded-2xl border bg-card p-4 text-sm">
-        <p className="mb-1 font-bold">Cara kerja liga</p>
-        <ul className="space-y-1 text-xs text-muted-foreground">
-          <li>• 3 teratas di tiap grup naik satu liga (<ChevronUp className="inline h-3 w-3 text-success" />)</li>
-          <li>• 3 terbawah turun satu liga (<ChevronDown className="inline h-3 w-3 text-destructive" />)</li>
-          <li>• Pemain baru mulai di liga Silver</li>
-          <li>• Poin quest dikali 5, jadi main quest tiap hari paling cepat menaikkan peringkat</li>
-        </ul>
-      </div>
+      <p className="text-xs text-muted-foreground">{t('Top 3 move up a league, bottom 3 move down. New players start in Silver.')}</p>
     </div>
   );
 }

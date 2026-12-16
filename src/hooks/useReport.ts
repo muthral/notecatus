@@ -3,10 +3,10 @@ import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
 export const REPORT_REASONS = [
-  { value: 'spam', label: 'Spam atau akun palsu' },
-  { value: 'inappropriate', label: 'Konten tidak pantas' },
-  { value: 'harassment', label: 'Pelecehan atau perundungan' },
-  { value: 'other', label: 'Lainnya' },
+  { value: 'spam', label: 'Spam or fake account' },
+  { value: 'inappropriate', label: 'Inappropriate content' },
+  { value: 'harassment', label: 'Harassment or bullying' },
+  { value: 'other', label: 'Other' },
 ] as const;
 
 export type ReportReason = typeof REPORT_REASONS[number]['value'];
@@ -20,15 +20,15 @@ export function useReport(currentUserId: string | undefined) {
     detail?: string
   ) => {
     if (!currentUserId) {
-      return { error: 'Kamu harus masuk untuk mengirim laporan' };
+      return { error: 'You must be signed in to report.' };
     }
 
     if (currentUserId === targetUserId) {
-      return { error: 'You cannot report yourself' };
+      return { error: 'You cannot report yourself.' };
     }
 
     if (reason === 'other' && !detail?.trim()) {
-      return { error: 'Please provide details for your report' };
+      return { error: 'Please add details for your report.' };
     }
 
     setLoading(true);
@@ -48,7 +48,7 @@ export function useReport(currentUserId: string | undefined) {
       return { success: true };
     } catch (err) {
       console.error('Failed to submit report:', err);
-      return { error: 'Failed to submit report. Please try again.' };
+      return { error: 'Could not send the report. Please try again.' };
     } finally {
       setLoading(false);
     }

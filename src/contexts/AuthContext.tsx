@@ -15,21 +15,22 @@ interface AuthValue {
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  patchUser: (patch: Partial<User>) => void;
   /** Dibuka dari mana saja: openAuth('pesan opsional') */
-  openAuth: (message?: string) => void;
-  authRequest: { open: boolean; message?: string };
+  openAuth: (message?: string, view?: 'login' | 'register') => void;
+  authRequest: { open: boolean; message?: string; view?: 'login' | 'register' };
   closeAuth: () => void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
 
 async function buildUser(session: Session): Promise<User> {
-  const { data: profile } = await supabase.from('profiles').select('is_premium').eq('id', session.user.id).maybeSingle();
+  const { data: profile } = await supabase.from('profiles').select('is_premium, avatar_url, display_name').eq('id', session.user.id).maybeSingle();
   return {
     id: session.user.id,
     email: session.user.email ?? '',
-    full_name: session.user.user_metadata?.full_name ?? '',
-    avatar_url: session.user.user_metadata?.avatar_url ?? '',
+    full_name: profile?.display_name || session.user.user_metadata?.full_name || '',
+    avatar_url: profile?.avatar_url || '',
     is_premium: profile?.is_premium ?? false,
   };
 }
@@ -37,7 +38,7 @@ async function buildUser(session: Session): Promise<User> {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [authRequest, setAuthRequest] = useState<{ open: boolean; message?: string }>({ open: false });
+  const [authRequest, setAuthRequest] = useState<{ open: boolean; message?: string; view?: 'login' | 'register' }>({ open: false });
   const lastId = useRef<string | null>(null);
 
   const apply = useCallback(async (session: Session | null) => {
@@ -91,7 +92,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle: async () => { await authService.signInWithGoogle(); },
       signOut: async () => { await authService.signOut(); setUser(null); lastId.current = null; },
       refreshProfile,
-      openAuth: (message) => setAuthRequest({ open: true, message }),
+      patchUser: (patch) => setUser((u) => (u ? { ...u, ...patch } : u)),
+      openAuth: (message, view) => setAuthRequest({ open: true, message, view }),
       authRequest,
       closeAuth: () => setAuthRequest({ open: false }),
     }),

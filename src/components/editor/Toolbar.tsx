@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { Button } from '@/components/ui/button';
 import LangSelect from './LangSelect';
 import BulkAddModal from './BulkAddModal';
+import { useT } from '@/i18n';
 
 interface Props {
   editor: Editor | null;
@@ -29,6 +30,7 @@ function setLang(editor: Editor, lang: string, kind: 'vocabulary' | 'translation
 }
 
 export default function Toolbar({ editor, sourceLang, targetLang, onSourceLangChange, onTargetLangChange }: Props) {
+  const t = useT();
   const [bulk, setBulk] = useState(false);
   if (!editor) return null;
 
@@ -78,16 +80,16 @@ export default function Toolbar({ editor, sourceLang, targetLang, onSourceLangCh
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b bg-card p-3">
-      <Button className="h-9 gap-1.5 font-semibold" onClick={addOne}><Plus className="h-4 w-4" /> Tambah kata</Button>
-      <Button variant="outline" className="h-9 gap-1.5" onClick={() => setBulk(true)}><ClipboardPaste className="h-4 w-4" /> Tempel banyak</Button>
-      <Button variant="outline" className="h-9 gap-1.5" onClick={addTranslationToAll} title="Tambah kolom terjemahan di semua baris"><Languages className="h-4 w-4" /> Terjemahan semua baris</Button>
+      <Button className="h-9 gap-1.5 font-semibold" onClick={addOne}><Plus className="h-4 w-4" /> {t('Add word')}</Button>
+      <Button variant="outline" className="h-9 gap-1.5" onClick={() => setBulk(true)}><ClipboardPaste className="h-4 w-4" /> {t('Paste list')}</Button>
+      <Button variant="outline" className="h-9 gap-1.5" onClick={addTranslationToAll} title={t('Add a translation box to every row')}><Languages className="h-4 w-4" /> {t('Add translations')}</Button>
 
       <div className="ml-auto flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">Bahasa kata
-          <LangSelect label="Bahasa kata" value={sourceLang} onChange={(l) => { onSourceLangChange(l); setLang(editor, l, 'vocabulary'); }} />
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{t('Word language')}
+          <LangSelect label={t('Word language')} value={sourceLang} onChange={(l) => { onSourceLangChange(l); setLang(editor, l, 'vocabulary'); }} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">Terjemahan
-          <LangSelect label="Bahasa terjemahan" value={targetLang} onChange={(l) => { onTargetLangChange(l); setLang(editor, l, 'translation'); }} />
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{t('Translation language')}
+          <LangSelect label={t('Translation language')} value={targetLang} onChange={(l) => { onTargetLangChange(l); setLang(editor, l, 'translation'); }} />
         </label>
       </div>
       <BulkAddModal isOpen={bulk} onClose={() => setBulk(false)} onAdd={bulkAdd} />

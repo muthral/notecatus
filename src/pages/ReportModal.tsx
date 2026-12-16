@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertCircle, CheckCircle } from 'lucide-react';
+import { useT } from '@/i18n';
 
 interface ReportModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export default function ReportModal({
   targetUserId,
   targetUsername,
 }: ReportModalProps) {
+  const t = useT();
   const { user } = useAuth();
   const { submitReport, loading } = useReport(user?.id);
   const [reason, setReason] = useState<ReportReason>('spam');
@@ -30,12 +32,12 @@ export default function ReportModal({
 
   const handleSubmit = async () => {
     if (!user) {
-      setError('You must be logged in to report');
+      setError(t('You must be signed in to report.'));
       return;
     }
 
     if (reason === 'other' && !detail.trim()) {
-      setError('Please provide details for your report');
+      setError(t('Please add details for your report.'));
       return;
     }
 
@@ -43,7 +45,7 @@ export default function ReportModal({
     const result = await submitReport(targetUserId, reason, detail);
 
     if (result.error) {
-      setError(result.error);
+      setError(t(result.error));
     } else {
       setSuccess(true);
       setTimeout(() => {
@@ -59,21 +61,21 @@ export default function ReportModal({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Laporkan pengguna</DialogTitle>
+          <DialogTitle className="font-heading text-xl">{t('Report user')}</DialogTitle>
         </DialogHeader>
 
         {success ? (
           <div className="flex flex-col items-center py-6 space-y-3">
             <CheckCircle className="h-12 w-12 text-success" />
-            <p className="text-center font-medium">Laporan terkirim</p>
+            <p className="text-center font-medium">{t('Report sent')}</p>
             <p className="text-sm text-muted-foreground text-center">
-              Terima kasih sudah membantu menjaga notecatus tetap aman.
+              {t('Thank you for helping keep notecatus safe.')}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Melaporkan <span className="font-medium text-foreground">@{targetUsername}</span>
+              {t('Reporting')} <span className="font-medium text-foreground">@{targetUsername}</span>
             </p>
 
             {error && (
@@ -84,18 +86,18 @@ export default function ReportModal({
             )}
 
             <div className="space-y-2">
-              <Label>Alasan</Label>
+              <Label>{t('Reason')}</Label>
               <select value={reason} onChange={(e) => setReason(e.target.value as ReportReason)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                {REPORT_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                {REPORT_REASONS.map((r) => <option key={r.value} value={r.value}>{t(r.label)}</option>)}
               </select>
             </div>
 
             {reason === 'other' && (
               <div className="space-y-2">
-                <Label htmlFor="detail">Detail</Label>
+                <Label htmlFor="detail">{t('Details')}</Label>
                 <Textarea
                   id="detail"
-                  placeholder="Ceritakan masalahnya…"
+                  placeholder={t('Describe the problem…')}
                   value={detail}
                   onChange={(e) => setDetail(e.target.value)}
                   rows={3}
@@ -108,11 +110,11 @@ export default function ReportModal({
               onClick={handleSubmit}
               disabled={loading}
             >
-              {loading ? 'Mengirim…' : 'Kirim laporan'}
+              {loading ? t('Sending…') : t('Send report')}
             </Button>
 
             <p className="text-xs text-muted-foreground text-center">
-              Laporan akan ditinjau tim kami. Semua laporan bersifat anonim.
+              {t('Reports are reviewed by our team and are anonymous.')}
             </p>
           </div>
         )}

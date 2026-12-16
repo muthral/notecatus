@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { AudioBlock } from './AudioBlock';
 import Toolbar from './Toolbar';
+import { useT } from '@/i18n';
 
 interface Props {
   content: any;
@@ -21,13 +22,14 @@ export default function NotebookEditor({
   content, onChange, editable = true, sourceLang = 'en-US', targetLang = 'id-ID',
   onSourceLangChange, onTargetLangChange, maxHeight = '62vh',
 }: Props) {
+  const t = useT();
   const targetRef = useRef(targetLang);
   useEffect(() => { targetRef.current = targetLang; }, [targetLang]);
 
   const editor = useEditor({
     extensions: [
       StarterKit,
-      Placeholder.configure({ placeholder: 'Mulai menulis…' }),
+      Placeholder.configure({ placeholder: t('Start typing…') }),
       // eslint-disable-next-line react-hooks/refs
       AudioBlock.configure({ getTargetLang: () => targetRef.current }),
     ],

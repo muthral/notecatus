@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { notebookRepository } from '@/services/notebookRepository';
 import { getProfileByUserId } from '@/services/profile';
+import { useT } from '@/i18n';
 import NotebookViewer from '@/components/NotebookViewer';
 import { Loading, EmptyState } from '@/components/brand/Illustrations';
 import type { Notebook } from '@/types';
@@ -9,6 +10,7 @@ import type { Notebook } from '@/types';
 interface Props { notebookId: string; onClose: () => void }
 
 export default function PublicNotebookPage({ notebookId, onClose }: Props) {
+  const t = useT();
   const [notebook, setNotebook] = useState<Notebook | null>(null);
   const [loading, setLoading] = useState(true);
   const [origin, setOrigin] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export default function PublicNotebookPage({ notebookId, onClose }: Props) {
       .finally(() => setLoading(false));
   }, [notebookId]);
 
-  if (loading) return <Loading label="Membuka notebook…" />;
-  if (!notebook) return <EmptyState title="Notebook tidak tersedia" action={<Button className="h-10" onClick={onClose}>Kembali</Button>}>Notebook ini tidak ditemukan atau tidak lagi publik.</EmptyState>;
+  if (loading) return <Loading label={t('Loading…')} />;
+  if (!notebook) return <EmptyState title={t('Notebook not found')} action={<Button className="h-10" onClick={onClose}>{t('Back')}</Button>}>{t('This link is no longer shared, or it was mistyped.')}</EmptyState>;
   return <NotebookViewer notebook={notebook} originUsername={origin} onBack={onClose} />;
 }

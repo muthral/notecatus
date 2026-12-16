@@ -36,15 +36,15 @@ export function useQuest(userId: string | undefined) {
 
   /** Pilih satu notebook acak dari folder terpilih, memakai data notebook yang sudah ada di memori (hemat query). */
   const pickQuest = useCallback(async (collectionIds: string[], notebooks: Notebook[]): Promise<{ notebook: Notebook | null; message: string | null }> => {
-    if (!collectionIds.length) return { notebook: null, message: 'Pilih minimal satu folder dulu.' };
+    if (!collectionIds.length) return { notebook: null, message: 'Select at least one folder.' };
 
     const { data, error } = await supabase.from('collection_notebooks').select('notebook_id').in('collection_id', collectionIds);
-    if (error) return { notebook: null, message: 'Gagal mengambil quest. Periksa koneksimu lalu coba lagi.' };
+    if (error) return { notebook: null, message: 'Could not load the quest. Check your connection.' };
     const ids = new Set((data ?? []).map((r: any) => r.notebook_id));
-    if (!ids.size) return { notebook: null, message: 'Folder yang dipilih masih kosong.' };
+    if (!ids.size) return { notebook: null, message: 'The selected folders are empty.' };
 
     const eligible = notebooks.filter((n) => ids.has(n.id) && countQuestions(n.content) >= MIN_QUIZ_QUESTIONS);
-    if (!eligible.length) return { notebook: null, message: `Belum ada notebook dengan minimal ${MIN_QUIZ_QUESTIONS} soal di folder ini.` };
+    if (!eligible.length) return { notebook: null, message: 'No notebook in these folders has enough questions yet.' };
 
     return { notebook: eligible[Math.floor(Math.random() * eligible.length)], message: null };
   }, []);

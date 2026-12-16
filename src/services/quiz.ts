@@ -1,7 +1,8 @@
 // src/services/quiz.ts — pennotebook hasil quiz/quest (kontrak RPC Supabase tidak berubah).
 import { supabase } from '@/lib/supabase';
+import { localDate, getWeekStart } from '@/lib/dates';
 
-const dateStr = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }).format(d);
+const dateStr = localDate;
 
 export interface QuizRecordInput {
   userId: string;
@@ -38,7 +39,7 @@ export async function recordQuizResult({ userId, notebookId, points, isQuest }: 
     }
 
     if (points > 0) {
-      const { error: pErr } = await supabase.rpc('add_leaderboard_points', { p_user_id: userId, p_points: points });
+      const { error: pErr } = await supabase.rpc('add_leaderboard_points', { p_user_id: userId, p_points: points, p_week_start: getWeekStart() });
       if (pErr) { console.error('Poin gagal', pErr); ok = false; }
     }
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Languages, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { speakOnce } from '@/utils/speak';
+import { translate as t } from '@/i18n';
 
 const COLORS: Record<string, string> = {
   vocabulary: 'bg-accent text-accent-foreground border-primary/20',
@@ -124,17 +125,17 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
           }}
           className="m-0 h-[22px] w-auto min-w-[56px] border-none bg-transparent p-0 text-sm text-inherit outline-none"
           style={{ width: `${Math.max(text.length + 1, 6)}ch`, maxWidth: 220 }}
-          aria-label={type === 'translation' ? 'Ketik terjemahan' : 'Ketik kata'}
-          placeholder={type === 'translation' ? 'terjemahan' : 'ketik kata'}
+          aria-label={type === 'translation' ? t('Type translation') : t('Type word')}
+          placeholder={type === 'translation' ? t('translation') : t('word')}
           maxLength={200}
         />
       ) : (
-        <span className={cn('min-w-[40px] max-w-[220px] truncate', !word && 'italic opacity-60')}>{word || (type === 'translation' ? 'terjemahan' : 'ketik kata')}</span>
+        <span className={cn('min-w-[40px] max-w-[220px] truncate', !word && 'italic opacity-60')}>{word || (type === 'translation' ? t('translation') : t('word'))}</span>
       )}
-      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={preview} title="Dengarkan" aria-label={`Dengarkan ${word || 'kata'}`}
+      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={preview} title={t('Listen')} aria-label={`${t('Listen')} ${word}`}
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-60 hover:opacity-100"><Volume2 className="h-3 w-3" /></button>
       {editable && !hasTranslation && (
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={addTranslation} title="Tambah terjemahan" aria-label="Tambah terjemahan"
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={addTranslation} title={t('Add translation')} aria-label={t('Add translation')}
           className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-50 hover:opacity-100"><Languages className="h-3 w-3" /></button>
       )}
     </NodeViewWrapper>

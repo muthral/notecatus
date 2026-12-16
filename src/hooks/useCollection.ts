@@ -17,7 +17,7 @@ export function useCollection(userId: string | undefined) {
       setCollections(data);
       setCollectionNotebooks(await svc.fetchNotebookIdsByCollections(data.map((c) => c.id)));
     } catch (e) {
-      console.error('Gagal memuat folder', e);
+      console.error('Failed to load folders', e);
     } finally {
       setLoading(false);
     }

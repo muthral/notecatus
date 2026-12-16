@@ -44,7 +44,7 @@ export const AudioBlock = Node.create({
         ({ commands }) =>
           commands.insertContent({ type: 'audioBlock', attrs: { word: '', audioType, lang, pairId: '' } }),
 
-      // Hapus blok yang dipilih (atau tepat di kiri kursor) beserta pasangannya pada mode terjemahan.
+      // Delete the selected block (or the one left of the cursor) together with its translation pair.
       deleteAudioBlockWithPair:
         () =>
         ({ state, dispatch }) => {

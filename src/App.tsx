@@ -5,6 +5,8 @@ import LandingPage from '@/pages/LandingPage';
 import { Loading, EmptyState } from '@/components/brand/Illustrations';
 import { Button } from '@/components/ui/button';
 import { useNotebooks } from '@/contexts/NotebooksContext';
+import GlobalModals from '@/components/GlobalModals';
+import { useT } from '@/i18n';
 
 // Halaman dipecah per rute supaya muat awal lebih ringan.
 const NotesPage = lazy(() => import('@/pages/NotesPage'));
@@ -47,16 +49,18 @@ function PublicProfileRoute() {
 }
 
 function NotFound() {
+  const t = useT();
   return (
-    <EmptyState title="Halaman tidak ditemukan"
-      action={<Button render={<Link to="/notes" />} className="h-10 px-5 font-bold">Ke notebook-ku</Button>}>
-      Tautannya mungkin salah atau sudah tidak berlaku.
+    <EmptyState title={t('Page not found')} action={<Button render={<Link to="/notes" />} className="h-10 px-5">{t('Go to notebooks')}</Button>}>
+      {t('The link may be wrong or no longer valid.')}
     </EmptyState>
   );
 }
 
 export default function App() {
   return (
+    <>
+    <GlobalModals />
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
@@ -81,5 +85,6 @@ export default function App() {
         </Route>
       </Routes>
     </Suspense>
+    </>
   );
 }

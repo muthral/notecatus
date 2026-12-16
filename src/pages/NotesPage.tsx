@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Cloud, FolderPlus, Upload } from 'lucide-react';
+import { useT } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
@@ -20,11 +21,11 @@ import AddToCollectionModal from '@/components/library/AddToCollectionModal';
 import ConfirmModal from '@/components/ConfirmModal';
 import ImportModal from '@/components/ImportModal';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
-import { GuideCard } from '@/components/common/GuideCard';
 import { EmptyState, Loading } from '@/components/brand/Illustrations';
 import type { Collection, Notebook } from '@/types';
 
 export default function NotesPage() {
+  const t = useT();
   const navigate = useNavigate();
   const toast = useToast();
   const { user, openAuth } = useAuth();
@@ -52,7 +53,7 @@ export default function NotesPage() {
   const startNew = () => {
     const check = nbs.canCreate();
     if (!check.ok) {
-      if (check.reason === 'guest-limit') openAuth('Tamu bisa menyimpan 1 notebook di perangkat ini. Masuk untuk membuat lebih banyak. Notebook yang ada ikut dipindahkan ke akunmu.');
+      if (check.reason === 'guest-limit') openAuth(t('Guests can keep 1 notebook on this device. Sign in to create more. Your current notebook will be moved to your account.'));
       else openPremium();
       return;
     }
@@ -63,18 +64,18 @@ export default function NotesPage() {
     try {
       const nb = await nbs.create(title, langs);
       navigate(`/notes/${nb.id}/edit`);
-    } catch (e) { console.error(e); toast('Gagal membuat notebook. Periksa koneksimu.', 'error'); }
+    } catch (e) { console.error(e); toast(t('Could not create the notebook. Check your connection.'), 'error'); }
   };
 
   const newCollection = async () => {
     const n = newColName.trim();
     if (!n) return;
-    try { await col.createCollection(n); setNewColName(''); setShowNewCol(false); toast('Folder dibuat'); }
-    catch { toast('Gagal membuat folder', 'error'); }
+    try { await col.createCollection(n); setNewColName(''); setShowNewCol(false); toast(t('Folder created')); }
+    catch { toast(t('Could not create the folder.'), 'error'); }
   };
 
   const askNewCollection = () => {
-    if (!isLoggedIn) { openAuth('Folder tersimpan di akunmu. Masuk dulu ya.'); return; }
+    if (!isLoggedIn) { openAuth(t('Sign in to create folders.')); return; }
     if (col.collections.length >= limits.folders) { openPremium(); return; }
     setShowNewCol(true);
   };
@@ -83,18 +84,18 @@ export default function NotesPage() {
     if (!del) return;
     try {
       if (del.type === 'notebook') await nbs.remove(del.id); else await col.removeCollection(del.id);
-      toast(del.type === 'notebook' ? 'Notebook dihapus' : 'Folder dihapus');
-    } catch { toast('Gagal menghapus', 'error'); }
+      toast(del.type === 'notebook' ? t('Notebook deleted') : t('Folder deleted'));
+    } catch { toast(t('Could not delete.'), 'error'); }
   };
 
   const togglePublicNb = async (id: string, isPublic: boolean) => {
-    try { await nbs.setPublic(id, isPublic); toast(isPublic ? 'Notebook sekarang publik' : 'Notebook sekarang privat'); }
-    catch { toast('Gagal mengubah visibilitas', 'error'); }
+    try { await nbs.setPublic(id, isPublic); toast(isPublic ? t('Notebook is now public') : t('Notebook is now private')); }
+    catch { toast(t('Could not change visibility.'), 'error'); }
   };
 
   const togglePublicCol = async (id: string, isPublic: boolean) => {
-    try { await col.setPublic(id, isPublic); await nbs.refresh(); toast(isPublic ? 'Folder sekarang publik' : 'Folder sekarang privat'); }
-    catch { toast('Gagal mengubah visibilitas', 'error'); }
+    try { await col.setPublic(id, isPublic); await nbs.refresh(); toast(isPublic ? t('Folder is now public') : t('Folder is now private')); }
+    catch { toast(t('Could not change visibility.'), 'error'); }
   };
 
   const memberOf = useMemo(
@@ -104,69 +105,60 @@ export default function NotesPage() {
 
   const filtered = nbs.notebooks.filter((n) => n.title.toLowerCase().includes(search.toLowerCase()));
   const totalWords = useMemo(() => nbs.notebooks.reduce((sum, n) => sum + parseAudioBlocks(n.content).length, 0), [nbs.notebooks]);
-  const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   const origin = window.location.origin;
 
   return (
     <div className="space-y-11">
-      {/* SAPAAN */}
-      <section>
-        <p className="mb-3 text-[10px] tracking-[0.18em] text-muted-foreground">{today}</p>
-        <h1 className="mb-3 font-heading text-4xl tracking-tight md:text-5xl">Sudut kecilmu.</h1>
-        <p className="text-sm text-muted-foreground">Tempat mengumpulkan kata, notebook, dan temuan baru.</p>
+      <section className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-4xl tracking-tight">{t('Notebooks')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('{n} notebooks', { n: nbs.notebooks.length })} · {t('{n} words', { n: totalWords })}</p>
+        </div>
+        <Button className="h-10 px-5" onClick={startNew}>{t('New notebook')}</Button>
       </section>
 
       {!isLoggedIn && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4">
           <Cloud className="h-5 w-5 shrink-0 text-primary" />
-          <p className="min-w-0 flex-1 text-sm"><b>Kamu belum masuk.</b> Notebook tersimpan sementara di perangkat ini. Masuk supaya aman di cloud dan bisa dibuka dari mana saja.</p>
-          <Button className="h-9" onClick={() => openAuth('Masuk untuk menyimpan notebook ke cloud.')}>Masuk / Daftar</Button>
+          <p className="min-w-0 flex-1 text-sm">{t('You are not signed in. Notebooks are stored on this device only.')}</p>
+          <Button className="h-9" onClick={() => openAuth(t('Sign in to save your notebooks to the cloud.'))}>{t('Sign in')}</Button>
         </div>
       )}
 
-      {/* HERO */}
-      <section className="relative overflow-hidden rounded-2xl bg-primary p-7 text-primary-foreground md:p-9">
-        <div className="relative z-10 max-w-lg">
-          <p className="mb-4 text-[10px] tracking-[0.2em] opacity-70">RUANG NOTEBOOK-MU</p>
-          <h2 className="mb-3 font-heading text-3xl md:text-4xl">Setiap kata punya tempat.</h2>
-          <p className="mb-7 text-sm leading-relaxed opacity-80">Tulis, dengarkan, uji, dan bagikan. Perjalanan bahasamu di satu tempat.</p>
-          <button onClick={startNew} className="rounded-xl bg-background px-5 py-3 text-sm font-semibold text-foreground transition hover:opacity-90">+ Notebook baru</button>
+      {/* Kartu aksi utama dengan latar tema */}
+      <section className="overflow-hidden rounded-2xl border bg-card md:grid md:grid-cols-[1.3fr_1fr]">
+        <div className="p-7 md:p-9">
+          <h2 className="font-heading text-3xl">{t('Create a notebook')}</h2>
+          <p className="mt-2 max-w-sm text-sm text-muted-foreground">{t('Pick a language, add words, then play audio or take a quiz.')}</p>
+          <Button className="mt-6 h-11 px-6" onClick={startNew}>{t('New notebook')}</Button>
         </div>
-        <div aria-hidden className="absolute bottom-0 right-8 select-none font-heading text-[150px] leading-none opacity-10">n.</div>
+        <div className="art min-h-32" aria-hidden />
       </section>
-
-      <GuideCard id="notes-v3" title="Mulai dari sini" steps={[
-        { title: 'Buat notebook', text: 'Pilih bahasa katamu. Terjemahan opsional, bisa ditambah kapan saja.' },
-        { title: 'Isi kata', text: 'Ketuk kotak kata lalu ketik. Enter lanjut ke kata berikutnya, atau tempel banyak sekaligus.' },
-        { title: 'Putar audio & quiz', text: 'Di dalam notebook, tekan “Putar audio” untuk mendengar berulang. Quiz ada di menu ⋯ tiap kartu.' },
-      ]} />
 
       {/* NOTEBOOK */}
       <section aria-labelledby="nb-h">
         <div className="mb-5 flex items-center justify-between gap-3">
           <div>
-            <h2 id="nb-h" className="font-heading text-2xl">Notebook-ku</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Lanjutkan dari terakhir kali. {nbs.notebooks.length}/{limits.notebooks} terpakai.</p>
+            <h2 id="nb-h" className="font-heading text-2xl">{t('Your notebooks')}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{nbs.notebooks.length} / {limits.notebooks}</p>
           </div>
-          {isLoggedIn && <Button variant="ghost" className="h-8 gap-1.5 text-xs text-muted-foreground" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5" /> Impor</Button>}
+          {isLoggedIn && <Button variant="ghost" className="h-8 gap-1.5 text-xs text-muted-foreground" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5" /> {t('Import')}</Button>}
         </div>
 
         {nbs.notebooks.length > 0 && (
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari notebook…" aria-label="Cari notebook" className="mb-4 h-11 w-full bg-card md:w-72" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search notebooks')} aria-label={t('Search notebooks')} className="mb-4 h-11 w-full bg-card md:w-72" />
         )}
 
-        {nbs.loading ? <Loading label="Memuat notebook…" /> : nbs.notebooks.length === 0 ? (
-          <EmptyState title="Belum ada notebook" action={<Button className="h-11 px-6 font-semibold" onClick={startNew}>Buat notebook pertamamu</Button>}>
-            Mulai dari daftar kecil, misalnya 5 kata baru hari ini.
-          </EmptyState>
+        {nbs.loading ? <Loading label={t('Loading…')} /> : nbs.notebooks.length === 0 ? (
+          <EmptyState title={t('No notebooks yet')} action={<Button className="h-11 px-6" onClick={startNew}>{t('Create notebook')}</Button>} />
         ) : filtered.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Tidak ada notebook yang cocok dengan “{search}”.</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">{t('No notebooks match “{q}”.', { q: search })}</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {filtered.map((nb) => (
               <NotebookCard key={nb.id} notebook={nb} isLoggedIn={isLoggedIn}
                 onOpen={(id) => navigate(`/notes/${id}`)} onQuiz={(id) => navigate(`/quiz/${id}`)} onEdit={(id) => navigate(`/notes/${id}/edit`)}
-                onDelete={(id) => setDel({ type: 'notebook', id, name: nbs.get(id)?.title || 'notebook ini' })}
+                onDelete={(id) => setDel({ type: 'notebook', id, name: nbs.get(id)?.title || t('this notebook') })}
                 onShare={(id) => setShareNb(nbs.get(id))} onTogglePublic={togglePublicNb} onAddToCollection={(id) => setAddTo(nbs.get(id))} />
             ))}
           </div>
@@ -178,73 +170,70 @@ export default function NotesPage() {
         <section aria-labelledby="col-h">
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 id="col-h" className="font-heading text-2xl">Folder</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Kelompokkan notebook. Folder juga jadi bahan Quest. {col.collections.length}/{limits.folders} terpakai.</p>
+              <h2 id="col-h" className="font-heading text-2xl">{t('Folders')}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">{col.collections.length} / {limits.folders}</p>
             </div>
-            {!showNewCol && <Button variant="ghost" className="h-8 gap-1.5 text-xs text-muted-foreground" onClick={askNewCollection}><FolderPlus className="h-3.5 w-3.5" /> Folder baru</Button>}
+            {!showNewCol && <Button variant="ghost" className="h-8 gap-1.5 text-xs text-muted-foreground" onClick={askNewCollection}><FolderPlus className="h-3.5 w-3.5" /> {t('New folder')}</Button>}
           </div>
           {showNewCol && (
             <div className="mb-3 flex gap-2">
-              <Input autoFocus className="h-10 bg-card" placeholder="Nama folder" maxLength={60} value={newColName} onChange={(e) => setNewColName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && newCollection()} />
-              <Button className="h-10" onClick={newCollection} disabled={!newColName.trim()}>Buat</Button>
-              <Button variant="outline" className="h-10" onClick={() => setShowNewCol(false)}>Batal</Button>
+              <Input autoFocus className="h-10 bg-card" placeholder={t('Folder name')} maxLength={60} value={newColName} onChange={(e) => setNewColName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && newCollection()} />
+              <Button className="h-10" onClick={newCollection} disabled={!newColName.trim()}>{t('Create')}</Button>
+              <Button variant="outline" className="h-10" onClick={() => setShowNewCol(false)}>{t('Cancel')}</Button>
             </div>
           )}
           <CollectionList
             collections={col.collections} notebooks={nbs.notebooks} collectionNotebooks={col.collectionNotebooks} loading={col.loading}
-            onRename={(id, n) => col.renameCollection(id, n).catch(() => toast('Gagal mengganti nama', 'error'))}
-            onDelete={(id) => setDel({ type: 'collection', id, name: col.collections.find((c) => c.id === id)?.name || 'folder ini' })}
-            onDrop={(c, n) => col.addToCollection(c, n).then(() => toast('Dimasukkan ke folder')).catch(() => toast('Gagal memasukkan', 'error'))}
+            onRename={(id, n) => col.renameCollection(id, n).catch(() => toast(t('Could not rename.'), 'error'))}
+            onDelete={(id) => setDel({ type: 'collection', id, name: col.collections.find((c) => c.id === id)?.name || t('this folder') })}
+            onDrop={(c, n) => col.addToCollection(c, n).then(() => toast(t('Added to folder'))).catch(() => toast(t('Could not add to folder.'), 'error'))}
             onReadNotebook={(id) => navigate(`/notes/${id}`)}
             onShareCollection={(id) => setShareCol(col.collections.find((c) => c.id === id) ?? null)}
             onTogglePublicCollection={togglePublicCol}
-            onRemoveNotebook={(c, n) => col.removeFromCollection(c, n).catch(() => toast('Gagal mengeluarkan', 'error'))}
+            onRemoveNotebook={(c, n) => col.removeFromCollection(c, n).catch(() => toast(t('Could not remove from folder.'), 'error'))}
           />
-          {!col.loading && col.collections.length === 0 && !showNewCol && <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">Belum ada folder.</p>}
+          {!col.loading && col.collections.length === 0 && !showNewCol && <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">{t('No folders yet.')}</p>}
         </section>
       )}
 
-      {/* PROGRES */}
+      {/* PROGRESS */}
       <section>
-        <div className="mb-5"><h2 className="font-heading text-2xl">Progresmu</h2><p className="mt-1 text-xs text-muted-foreground">Langkah kecil, lama-lama jadi banyak.</p></div>
+        <h2 className="mb-5 font-heading text-2xl">{t('Progress')}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            [String(nbs.notebooks.length), 'Notebook'],
-            [String(totalWords), 'Kata tersimpan'],
-            [isLoggedIn ? String(stats?.streak_days ?? 0) : '–', 'Streak hari'],
-            [isLoggedIn ? String(stats?.total_quizzes ?? 0) : '–', 'Quiz selesai'],
-          ].map(([value, label]) => (
-            <div key={label} className="rounded-2xl bg-secondary p-5">
-              <p className="mb-1 font-heading text-3xl">{value}</p>
-              <p className="text-xs text-muted-foreground">{label}</p>
-            </div>
+            [String(nbs.notebooks.length), t('Notebooks'), 'bg-tint1'],
+            [String(totalWords), t('Words'), 'bg-tint2'],
+            [isLoggedIn ? String(stats?.streak_days ?? 0) : '–', t('Day streak'), 'bg-tint3'],
+            [isLoggedIn ? String(stats?.total_quizzes ?? 0) : '–', t('Quizzes'), 'bg-tint4'],
+          ].map(([value, label, tint]) => (
+            <div key={label} className={`rounded-2xl p-5 ${tint}`}><p className="mb-1 font-heading text-3xl">{value}</p><p className="text-xs text-muted-foreground">{label}</p></div>
           ))}
         </div>
       </section>
 
       <CreateNotebookModal isOpen={showCreate} onClose={() => setShowCreate(false)} onCreate={create} />
-      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} onImport={async (items) => { await nbs.importMany(items); toast(`${items.length} notebook diimpor`); }} />
+      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} onImport={async (items) => { await nbs.importMany(items); toast(t('{n} notebooks imported', { n: items.length })); }} />
 
       {shareNb && (
-        <ShareModal isOpen title="Bagikan notebook" shareUrl={shareNb.share_id ? `${origin}/s/${shareNb.share_id}` : ''} isPublished={!!shareNb.is_published}
+        <ShareModal isOpen title={t('Share notebook')} shareUrl={shareNb.share_id ? `${origin}/s/${shareNb.share_id}` : ''} isPublished={!!shareNb.is_published}
           onPublish={async () => { const id = await notebookRepository.publish(shareNb.id); setShareNb({ ...shareNb, is_published: true, share_id: id }); nbs.refresh(); }}
           onUnpublish={async () => { await notebookRepository.unpublish(shareNb.id); setShareNb({ ...shareNb, is_published: false, share_id: null }); nbs.refresh(); }}
           onClose={() => setShareNb(null)} />
       )}
       {shareCol && (
-        <ShareModal isOpen title="Bagikan folder" shareUrl={shareCol.share_id ? `${origin}/folder/${shareCol.share_id}` : ''} isPublished={!!shareCol.is_published}
+        <ShareModal isOpen title={t('Share folder')} shareUrl={shareCol.share_id ? `${origin}/folder/${shareCol.share_id}` : ''} isPublished={!!shareCol.is_published}
           onPublish={async () => { const id = await publishCollection(shareCol.id); setShareCol({ ...shareCol, is_published: true, share_id: id }); loadCollections(); }}
           onUnpublish={async () => { await unpublishCollection(shareCol.id); setShareCol({ ...shareCol, is_published: false, share_id: null }); loadCollections(); }}
           onClose={() => setShareCol(null)} />
       )}
       <AddToCollectionModal isOpen={!!addTo} notebookTitle={addTo?.title ?? ''} collections={col.collections} memberOf={memberOf}
         canCreate={col.collections.length < limits.folders} onUpgrade={openPremium}
-        onToggle={(c, add) => addTo && (add ? col.addToCollection(c, addTo.id) : col.removeFromCollection(c, addTo.id)).catch(() => toast('Gagal memperbarui folder', 'error'))}
+        onToggle={(c, add) => addTo && (add ? col.addToCollection(c, addTo.id) : col.removeFromCollection(c, addTo.id)).catch(() => toast(t('Could not update folder.'), 'error'))}
         onCreate={async (name) => { const c = await col.createCollection(name); if (c && addTo) await col.addToCollection(c.id, addTo.id); }}
         onClose={() => setAddTo(null)} />
       <ConfirmModal isOpen={!!del} onClose={() => setDel(null)} onConfirm={confirmDelete}
-        title={del?.type === 'notebook' ? 'Hapus notebook?' : 'Hapus folder?'}
-        description={del ? `“${del.name}” akan dihapus. ${del.type === 'collection' ? 'Notebook di dalamnya tidak ikut terhapus.' : 'Tindakan ini tidak bisa dibatalkan.'}` : ''} />
+        title={del?.type === 'notebook' ? t('Delete notebook?') : t('Delete folder?')}
+        description={del ? (del.type === 'collection' ? t('“{name}” will be deleted. Notebooks inside are not deleted.', { name: del.name }) : t('“{name}” will be deleted. This cannot be undone.', { name: del.name })) : ''} />
     </div>
   );
 }

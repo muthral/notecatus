@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from '@/hooks/useAuth';
 import { notebookRepository, type NotebookDraft } from '@/services/notebookRepository';
 import { localNotebookHelper, type NewNotebookLangs } from '@/hooks/useLocalNotebook';
+import { translate } from '@/i18n';
 import { useToast } from '@/components/ui/toast';
 import { GUEST_NOTEBOOK_LIMIT, limitsFor } from '@/lib/limits';
 import type { Notebook } from '@/types';
@@ -40,7 +41,7 @@ export function NotebooksProvider({ children }: { children: React.ReactNode }) {
     try {
       setNotebooks(await notebookRepository.getAll(userId));
     } catch (e) {
-      console.error('Gagal memuat notebook', e);
+      console.error('Failed to load notebooks', e);
       setNotebooks([]);
     } finally {
       setLoading(false);
@@ -63,7 +64,7 @@ export function NotebooksProvider({ children }: { children: React.ReactNode }) {
               });
             }
             localNotebookHelper.clear();
-            if (!cancelled) toast('Draft-mu sudah tersimpan ke akunmu');
+            if (!cancelled) toast(translate('Your draft has been saved to your account.'));
           } catch (e) {
             console.error('Migrasi draft gagal', e);
           }

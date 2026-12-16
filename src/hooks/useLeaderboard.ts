@@ -1,8 +1,9 @@
-// src/hooks/useLeaderboard.ts
+// src/hooks/useLeaderboard.ts — penentuan liga/grup dilakukan di database (ensure_weekly_entry).
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getWeekStart } from '@/lib/dates';
 
-interface LeaderboardUser {
+export interface LeaderboardUser {
   user_id: string;
   points: number;
   rank: number;
@@ -11,7 +12,7 @@ interface LeaderboardUser {
   avatar_url: string;
 }
 
-interface LeaderboardData {
+export interface LeaderboardData {
   league_id: number;
   group_id: number;
   users: LeaderboardUser[];
@@ -20,251 +21,51 @@ interface LeaderboardData {
   userPoints: number;
 }
 
-const LEAGUE_NAMES: Record<number, string> = {
-  1: '💎 Diamond',
-  2: '⭐ Gold',
-  3: '🔶 Silver',
-  4: '3 Bronze',
-};
-
 export function useLeaderboard(userId: string | undefined) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [userLeague, setUserLeague] = useState<number>(3);
-  const [userGroup, setUserGroup] = useState<number>(1);
-
-  const getWeekStart = useCallback((date: Date = new Date()) => {
-    // Format tanggal lokal pakai timezone user
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    });
-    
-    const localDate = formatter.format(date); // "2026-08-02"
-    const parts = localDate.split('-').map(Number);
-    const local = new Date(parts[0], parts[1] - 1, parts[2]);
-    
-    const day = local.getDay(); // 0 = Minggu
-    const diff = day === 0 ? 6 : day - 1;
-    local.setDate(local.getDate() - diff);
-    
-    return formatter.format(local);
-}, []);
-
-  const assignUserToGroup = useCallback(async () => {
-    if (!userId) return null;
-    const weekStart = getWeekStart();
-
-    try {
-      const { data: existing } = await supabase
-        .from('weekly_leaderboard')
-        .select('league_id, group_id')
-        .eq('user_id', userId)
-        .eq('week_start', weekStart)
-        .maybeSingle();
-
-      if (existing) {
-        setUserLeague(existing.league_id);
-        setUserGroup(existing.group_id);
-        return existing;
-      }
-
-      const lastWeek = getWeekStart(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
-      const { data: lastWeekData } = await supabase
-        .from('weekly_leaderboard')
-        .select('league_id, group_id, points')
-        .eq('user_id', userId)
-        .eq('week_start', lastWeek)
-        .maybeSingle();
-
-      let newLeagueId = 3;
-      let newGroupId = 1;
-
-      if (lastWeekData) {
-        const { data: ranks } = await supabase
-          .from('weekly_leaderboard')
-          .select('user_id, points')
-          .eq('week_start', lastWeek)
-          .eq('league_id', lastWeekData.league_id)
-          .eq('group_id', lastWeekData.group_id)
-          .order('points', { ascending: false });
-
-        if (ranks && ranks.length > 0) {
-          const userIndex = ranks.findIndex(r => r.user_id === userId);
-          const total = ranks.length;
-
-          if (userIndex < 3 && userIndex !== -1) {
-            newLeagueId = Math.max(1, lastWeekData.league_id - 1);
-          } else if (userIndex >= total - 3 && userIndex !== -1) {
-            newLeagueId = Math.min(4, lastWeekData.league_id + 1);
-          } else {
-            newLeagueId = lastWeekData.league_id;
-          }
-        }
-      }
-
-      const { data: groups } = await supabase
-        .from('weekly_leaderboard')
-        .select('group_id')
-        .eq('week_start', weekStart)
-        .eq('league_id', newLeagueId);
-
-      const groupCounts: Record<number, number> = {};
-      groups?.forEach(g => {
-        groupCounts[g.group_id] = (groupCounts[g.group_id] || 0) + 1;
-      });
-
-      for (let i = 1; i <= 100; i++) {
-        if ((groupCounts[i] || 0) < 30) {
-          newGroupId = i;
-          break;
-        }
-      }
-
-      await supabase.from('weekly_leaderboard').insert({
-        user_id: userId,
-        week_start: weekStart,
-        league_id: newLeagueId,
-        group_id: newGroupId,
-        points: 0,
-      });
-
-      setUserLeague(newLeagueId);
-      setUserGroup(newGroupId);
-      return { league_id: newLeagueId, group_id: newGroupId };
-    } catch (err) {
-      console.error('assignUserToGroup error:', err);
-      return null;
-    }
-  }, [userId, getWeekStart]);
+  const [loading, setLoading] = useState(!!userId);
+  const [error, setError] = useState(false);
 
   const fetchLeaderboard = useCallback(async () => {
-    if (!userId) {
-      setLeaderboard(null);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    const weekStart = getWeekStart();
-    console.log('🟢🟢🟢 VERSION 4 - fetchLeaderboard START, weekStart:', weekStart);
-
+    if (!userId) { setLeaderboard(null); setLoading(false); return; }
+    setLoading(true); setError(false);
     try {
-      let { data: userData } = await supabase
-        .from('weekly_leaderboard')
-        .select('league_id, group_id, points')
-        .eq('user_id', userId)
-        .eq('week_start', weekStart)
-        .maybeSingle();
+      const weekStart = getWeekStart();
+      const { data: mine, error: rpcErr } = await supabase.rpc('ensure_weekly_entry', { p_user_id: userId, p_week_start: weekStart });
+      const entry = Array.isArray(mine) ? mine[0] : mine;
+      if (rpcErr || !entry) throw rpcErr ?? new Error('no entry');
 
-      console.log('🟢 userData:', userData);
-
-      if (!userData) {
-        console.log('🟢 No userData, assigning...');
-        const assigned = await assignUserToGroup();
-        if (!assigned) {
-          setLoading(false);
-          return;
-        }
-        userData = { league_id: assigned.league_id, group_id: assigned.group_id, points: 0 };
-      }
-
-      setUserLeague(userData.league_id);
-      setUserGroup(userData.group_id);
-
-      const { data: entries, error } = await supabase
+      const { data: rows, error: rowsErr } = await supabase
         .from('weekly_leaderboard')
         .select('user_id, points')
-        .eq('week_start', weekStart)
-        .eq('league_id', userData.league_id)
-        .eq('group_id', userData.group_id)
+        .eq('week_start', weekStart).eq('league_id', entry.league_id).eq('group_id', entry.group_id)
         .order('points', { ascending: false })
         .limit(30);
+      if (rowsErr) throw rowsErr;
 
-      console.log('🟢 entries:', entries, 'error:', error);
+      const ids = (rows ?? []).map((r) => r.user_id);
+      const { data: profiles } = ids.length
+        ? await supabase.from('profiles').select('id, display_name, username, avatar_url').in('id', ids)
+        : { data: [] as any[] };
+      const map = new Map((profiles ?? []).map((p: any) => [p.id, p]));
 
-      if (error || !entries || entries.length === 0) {
-        setLeaderboard({
-          league_id: userData.league_id,
-          group_id: userData.group_id,
-          users: [],
-          userRank: 1,
-          totalUsers: 0,
-          userPoints: userData.points || 0,
-        });
-        setLoading(false);
-        return;
-      }
-
-      const userIds = entries.map(e => e.user_id);
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, display_name, username')
-        .in('id', userIds);
-
-      console.log('🟢 profiles:', profiles);
-
-      const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
-
-      const mappedUsers: LeaderboardUser[] = entries.map((u, index) => {
-        const profile = profileMap.get(u.user_id);
-        return {
-          user_id: u.user_id,
-          points: u.points || 0,
-          rank: index + 1,
-          full_name: profile?.display_name || 'User',
-          username: profile?.username || `user_${u.user_id.slice(0, 8)}`,
-          avatar_url: '',
-        };
+      const users: LeaderboardUser[] = (rows ?? []).map((r, i) => {
+        const p: any = map.get(r.user_id);
+        return { user_id: r.user_id, points: r.points || 0, rank: i + 1, full_name: p?.display_name || 'User', username: p?.username || `user_${r.user_id.slice(0, 8)}`, avatar_url: p?.avatar_url || '' };
       });
+      const idx = users.findIndex((u) => u.user_id === userId);
+      setLeaderboard({ league_id: entry.league_id, group_id: entry.group_id, users, userRank: idx >= 0 ? idx + 1 : users.length + 1, totalUsers: users.length, userPoints: entry.points || 0 });
+    } catch (e) {
+      console.error('fetchLeaderboard', e);
+      setError(true);
+    } finally { setLoading(false); }
+  }, [userId]);
 
-      const userRank = mappedUsers.findIndex(u => u.user_id === userId) + 1;
-
-      console.log('🟢 FINAL leaderboard:', { users: mappedUsers.length, userPoints: userData.points });
-
-      setLeaderboard({
-        league_id: userData.league_id,
-        group_id: userData.group_id,
-        users: mappedUsers,
-        userRank: userRank > 0 ? userRank : mappedUsers.length + 1,
-        totalUsers: mappedUsers.length,
-        userPoints: userData.points || 0,
-      });
-    } catch (err) {
-      console.error('fetchLeaderboard error:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [userId, getWeekStart, assignUserToGroup]);
-
-  useEffect(() => {
-    fetchLeaderboard();
-  }, [fetchLeaderboard]);
-
-  const addLeaderboardPoints = useCallback(async (points: number) => {
-    if (!userId) return;
-    try {
-      await supabase.rpc('add_user_points', { p_user_id: userId, p_points: points });
-      await fetchLeaderboard();
-    } catch (err) {
-      console.error('Failed to add leaderboard points:', err);
-    }
-  }, [userId, getWeekStart, fetchLeaderboard]);
-
-  const getLeagueName = useCallback((leagueId: number) => {
-    return LEAGUE_NAMES[leagueId] || '🔶 Silver';
-  }, []);
+  useEffect(() => { fetchLeaderboard(); }, [fetchLeaderboard]);
 
   return {
-    leaderboard,
-    loading,
-    fetchLeaderboard,
-    addLeaderboardPoints,
-    getLeagueName,
-    userLeague,
-    userGroup,
-    assignUserToGroup,
+    leaderboard, loading, error, refetch: fetchLeaderboard,
+    userLeague: leaderboard?.league_id ?? 3,
+    userGroup: leaderboard?.group_id ?? 1,
   };
 }

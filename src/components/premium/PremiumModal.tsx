@@ -3,9 +3,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { INSTAGRAM_URL, limitsFor } from '@/lib/limits';
+import { useT } from '@/i18n';
 
 /** Muncul saat batas notebook/folder tercapai. Upgrade lewat DM Instagram. */
 export default function PremiumModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const t = useT();
   const { user } = useAuth();
   const free = limitsFor(false);
   const pro = limitsFor(true);
@@ -14,24 +16,22 @@ export default function PremiumModal({ isOpen, onClose }: { isOpen: boolean; onC
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-heading text-2xl">Batas tercapai</DialogTitle>
-          <DialogDescription>
-            {user?.is_premium ? 'Kamu sudah memakai batas maksimal paket Premium.' : 'Akun gratis dibatasi jumlah notebook dan foldernya. Kamu bisa menaikkan batasnya lewat Premium.'}
-          </DialogDescription>
+          <DialogTitle className="font-heading text-2xl">{t('Limit reached')}</DialogTitle>
+          <DialogDescription>{user?.is_premium ? t('You have reached the maximum for the Premium plan.') : t('You have reached the limit of the free plan.')}</DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-2 overflow-hidden rounded-xl border text-sm">
-          <div className="space-y-1 bg-muted/60 p-4"><p className="text-xs font-semibold tracking-widest text-muted-foreground">GRATIS</p><p>{free.notebooks} notebook</p><p>{free.folders} folder</p></div>
-          <div className="space-y-1 bg-accent p-4"><p className="text-xs font-semibold tracking-widest text-accent-foreground">PREMIUM</p><p className="font-semibold">{pro.notebooks} notebook</p><p className="font-semibold">{pro.folders} folder</p></div>
+          <div className="space-y-1 bg-muted p-4"><p className="text-xs font-semibold tracking-widest text-muted-foreground">{t('FREE')}</p><p>{t('{n} notebooks', { n: free.notebooks })}</p><p>{t('{n} folders', { n: free.folders })}</p></div>
+          <div className="space-y-1 bg-accent p-4"><p className="text-xs font-semibold tracking-widest text-accent-foreground">PREMIUM</p><p className="font-semibold">{t('{n} notebooks', { n: pro.notebooks })}</p><p className="font-semibold">{t('{n} folders', { n: pro.folders })}</p></div>
         </div>
 
         {!user?.is_premium && (
           <>
-            <p className="text-sm text-muted-foreground">Cara upgrade: kirim DM ke Instagram <b>@notecatus</b> dengan menyebut email akunmu. Premium diaktifkan manual.</p>
-            <Button className="h-11 w-full gap-2 font-semibold" onClick={() => window.open(INSTAGRAM_URL, '_blank', 'noopener')}><ExternalLink className="h-4 w-4" /> DM @notecatus di Instagram</Button>
+            <p className="text-sm text-muted-foreground">{t('To upgrade, send a DM to @notecatus on Instagram with your account email.')}</p>
+            <Button className="h-11 w-full gap-2" onClick={() => window.open(INSTAGRAM_URL, '_blank', 'noopener')}><ExternalLink className="h-4 w-4" /> {t('Open Instagram')}</Button>
           </>
         )}
-        <Button variant="ghost" className="h-9" onClick={onClose}>Tutup</Button>
+        <Button variant="ghost" className="h-9" onClick={onClose}>{t('Close')}</Button>
       </DialogContent>
     </Dialog>
   );
