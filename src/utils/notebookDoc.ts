@@ -1,4 +1,6 @@
 // Operasi murni pada dokumen notebook (JSON ProseMirror/Tiptap). Mudah diuji tanpa editor.
+import { MAX_TRANSLATION_BLOCKS, MAX_WORD_BLOCKS } from '@/lib/limits';
+
 type N = any;
 
 const space = (): N => ({ type: 'text', text: ' ' });
@@ -93,6 +95,34 @@ export function swapPairs(doc: N): { doc: N; swapped: number } {
 }
 
 export interface NewWord { word: string; translation?: string }
+
+export interface BlockCounts { words: number; translations: number }
+
+/** Jumlah blok di dokumen (blok kosong ikut dihitung karena menempati slot). */
+export function countBlocks(doc: N): BlockCounts {
+  let words = 0; let translations = 0;
+  mapBlocks(doc ?? { type: 'doc', content: [] }, (b) => { if (b.attrs?.audioType === 'translation') translations++; else words++; return b; });
+  return { words, translations };
+}
+
+export const blockRoom = (c: BlockCounts) => ({ words: Math.max(0, MAX_WORD_BLOCKS - c.words), translations: Math.max(0, MAX_TRANSLATION_BLOCKS - c.translations) });
+
+export interface AppendResult { doc: N; added: number; addedTranslations: number; droppedWords: number; droppedTranslations: number }
+
+/** Seperti appendWords, tetapi menghormati batas blok per notebook. Kata berlebih dibuang; terjemahan berlebih dibuang (katanya tetap masuk). */
+export function appendWordsLimited(doc: N, words: NewWord[], sourceLang: string, targetLang?: string): AppendResult {
+  const base = { type: 'doc', content: (doc?.content ?? []).filter((p: N) => !isEmptyRow(p)) };
+  const room = blockRoom(countBlocks(base));
+  const take = words.slice(0, room.words);
+  let transLeft = room.translations;
+  const items = take.map((w) => {
+    if (w.translation && transLeft > 0) { transLeft--; return w; }
+    return { word: w.word };
+  });
+  const droppedTranslations = take.filter((w) => w.translation).length - items.filter((w) => (w as NewWord).translation).length;
+  const out = appendWords(base, items, sourceLang, targetLang);
+  return { doc: out, added: take.length, addedTranslations: items.filter((w) => (w as NewWord).translation).length, droppedWords: words.length - take.length, droppedTranslations };
+}
 
 /** Tambahkan kata sebagai baris baru; baris kosong bawaan dibuang lebih dulu. */
 export function appendWords(doc: N, words: NewWord[], sourceLang: string, targetLang?: string): N {

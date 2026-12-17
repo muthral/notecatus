@@ -3,12 +3,14 @@ import { Upload } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
+import { MAX_TRANSLATION_BLOCKS, MAX_WORD_BLOCKS } from '@/lib/limits';
+import { countBlocks } from '@/utils/notebookDoc';
 import type { NotebookDraft } from '@/services/notebookRepository';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (notebooks: NotebookDraft[]) => Promise<void> | void;
+  onImport: (notebooks: NotebookDraft[], skipped: number) => Promise<void> | void;
 }
 
 const MODES = ['focus', 'translate', 'custom'];
@@ -35,7 +37,9 @@ export default function ImportModal({ isOpen, onClose, onImport }: Props) {
           globalLang: it.globalLang || 'en-US',
         }));
       if (!items.length) { setError(t('This file does not contain valid notebooks.')); return; }
-      await onImport(items);
+      const ok = items.filter((it) => { const c = countBlocks(it.content); return c.words <= MAX_WORD_BLOCKS && c.translations <= MAX_TRANSLATION_BLOCKS; });
+      if (!ok.length) { setError(t('These notebooks exceed the limit of {a} word blocks or {b} translation blocks.', { a: MAX_WORD_BLOCKS, b: MAX_TRANSLATION_BLOCKS })); return; }
+      await onImport(ok, items.length - ok.length);
       onClose();
     } catch {
       setError(t('Could not read the file. Make sure it is a JSON export from notecatus.'));

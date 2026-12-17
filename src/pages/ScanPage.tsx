@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera, Check, Image as ImageIcon, Loader2, ScanLine, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,8 @@ import { useToast } from '@/components/ui/toast';
 import { recognize, type OcrProgress } from '@/services/ocr';
 import { translateMany } from '@/services/translate';
 import { extractVocabulary, type ScanWord } from '@/utils/wordExtract';
-import { appendWords, type NewWord } from '@/utils/notebookDoc';
+import { appendWordsLimited, blockRoom, countBlocks, isEmptyRow, type NewWord } from '@/utils/notebookDoc';
+import { MAX_WORD_BLOCKS } from '@/lib/limits';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
 import { useT } from '@/i18n';
 
@@ -84,10 +85,20 @@ export default function ScanPage() {
     if (f) handleImage(f);
   };
 
+  /** Sisa slot blok kata di notebook tujuan (maks. MAX_WORD_BLOCKS per notebook). */
+  const capacity = useMemo(() => {
+    const nb = dest && dest !== NEW ? nbs.get(dest) : null;
+    if (!nb) return MAX_WORD_BLOCKS;
+    const base = { type: 'doc', content: (nb.content?.content ?? []).filter((p: any) => !isEmptyRow(p)) };
+    return blockRoom(countBlocks(base)).words;
+  }, [dest, nbs]);
+  const willAdd = Math.min(selected.length, capacity);
+
   const removeSelected = (w: string) => setSelected((s) => s.filter((x) => x.word !== w));
 
   const submit = async () => {
     if (!selected.length || busy) return;
+    if (capacity === 0) { toast(t('This notebook is full. A notebook can have at most {n} word blocks.', { n: MAX_WORD_BLOCKS }), 'error'); return; }
     setBusy(true);
     try {
       let nb = dest && dest !== NEW ? nbs.get(dest) : null;
@@ -100,16 +111,18 @@ export default function ScanPage() {
         }
         nb = await nbs.create(newTitle.trim() || t('Scanned words'), { sourceLang: lang, targetLang });
       }
-      let items: NewWord[] = selected.map((w) => ({ word: w.word }));
+      let items: NewWord[] = selected.slice(0, capacity).map((w) => ({ word: w.word }));
       if (withTranslation) {
-        const r = await translateMany(selected.map((w) => ({ key: w.word, text: w.word })), lang, targetLang, (done, total) => setTransProgress({ done, total }));
+        const r = await translateMany(selected.slice(0, capacity).map((w) => ({ key: w.word, text: w.word })), lang, targetLang, (done, total) => setTransProgress({ done, total }));
         items = items.map((i) => ({ word: i.word, translation: r.results[i.word] }));
         if (r.failed.length) toast(t('{n} words could not be translated. Check your connection and try again.', { n: r.failed.length }), 'error');
       }
       const hadWords = parseAudioBlocks(nb.content).length > 0;
-      const content = appendWords(nb.content?.type === 'doc' ? nb.content : { type: 'doc', content: [] }, items, lang, targetLang);
+      const result = appendWordsLimited(nb.content?.type === 'doc' ? nb.content : { type: 'doc', content: [] }, items, lang, targetLang);
+      const content = result.doc;
       await nbs.save(nb.id, { content, ...(hadWords ? {} : { sourceLang: lang, globalLang: lang, ...(withTranslation ? { targetLang } : {}) }) });
-      toast(t('{n} words added to “{title}”', { n: items.length, title: nb.title }));
+      toast(t('{n} words added to “{title}”', { n: result.added, title: nb.title }));
+      if (selected.length > result.added) toast(t('{n} words did not fit. A notebook can have at most {m} word blocks.', { n: selected.length - result.added, m: MAX_WORD_BLOCKS }), 'info');
       navigate(`/notes/${nb.id}`);
     } catch (e) {
       console.error(e);
@@ -210,9 +223,13 @@ export default function ScanPage() {
               <div className="space-y-1.5"><Label>{t('Translate to')}</Label><LangSelect label={t('Translate to')} value={targetLang} onChange={setTargetLang} className="h-11 w-full" /></div>
             )}
 
-            <Button className="h-12 w-full gap-2" onClick={submit} disabled={busy}>
+            {selected.length > capacity && (
+              <p role="status" className="rounded-lg bg-warning/15 px-3 py-2 text-sm">{capacity === 0 ? t('This notebook is full. A notebook can have at most {n} word blocks.', { n: MAX_WORD_BLOCKS }) : t('Only {n} more words fit in this notebook (max {m}). The first {n} will be added.', { n: capacity, m: MAX_WORD_BLOCKS })}</p>
+            )}
+
+            <Button className="h-12 w-full gap-2" onClick={submit} disabled={busy || capacity === 0}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {busy ? (transProgress ? t('Translating {a}/{b}', { a: transProgress.done, b: transProgress.total }) : t('Saving…')) : t('Add {n} words', { n: selected.length })}
+              {busy ? (transProgress ? t('Translating {a}/{b}', { a: transProgress.done, b: transProgress.total }) : t('Saving…')) : t('Add {n} words', { n: willAdd })}
             </Button>
             <Button variant="ghost" className="h-9 w-full gap-2 text-muted-foreground" onClick={reset}><ScanLine className="h-4 w-4" /> {t('Scan another page')}</Button>
           </div>

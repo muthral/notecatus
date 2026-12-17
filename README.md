@@ -29,6 +29,7 @@ update profiles set is_premium = true where id = (select id from auth.users wher
 
 ## Aturan produk
 - Tamu: 1 notebook (draf di perangkat), putar audio, latihan kuis. Menyimpan → login; draf otomatis pindah ke akun.
-- Batas: gratis 50 notebook & 50 folder; Premium 1000 & 500 (dicek di aplikasi dan di database lewat trigger).
+- Batas jumlah: gratis 50 notebook & 50 folder; Premium 1000 & 500.
+- Batas isi per notebook (semua paket): maks. 50 blok kata dan 50 blok terjemahan. Dicek di editor, tempel daftar, terjemahan otomatis, scan, impor, dan di database (trigger `enforce_block_limits`).
 - Bahasa UI: English (default) dan Indonesia. Tema: Light, Dark, Pink.
 - Foto profil: 7 gambar bawaan di `public/avatars` (dipilih dari halaman Profil).

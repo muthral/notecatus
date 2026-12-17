@@ -7,6 +7,8 @@ import { speakOnce } from '@/utils/speak';
 import { useT } from '@/i18n';
 import { useToast } from '@/components/ui/toast';
 import { translateText } from '@/services/translate';
+import { MAX_TRANSLATION_BLOCKS, MAX_WORD_BLOCKS } from '@/lib/limits';
+import { countBlocks } from '@/utils/notebookDoc';
 
 const COLORS: Record<string, string> = {
   vocabulary: 'bg-accent text-accent-foreground border-primary/20',
@@ -72,6 +74,7 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
       const next = list[idx + 1];
       if (next) { editor.chain().setNodeSelection(next.pos).run(); return; }
       if (!v) return;
+      if (countBlocks(editor.getJSON()).words >= MAX_WORD_BLOCKS) { toast(t('Limit reached: a notebook can have at most {n} word blocks.', { n: MAX_WORD_BLOCKS }), 'error'); return; }
       const pid = `pair-${Date.now()}`;
       editor.chain().insertContentAt(editor.state.doc.content.size, {
         type: 'paragraph',
@@ -97,6 +100,7 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
   const addTranslation = async (e: React.MouseEvent) => {
     e.stopPropagation(); e.preventDefault();
     if (translating) return;
+    if (countBlocks(editor.getJSON()).translations >= MAX_TRANSLATION_BLOCKS) { toast(t('Limit reached: a notebook can have at most {n} translation blocks.', { n: MAX_TRANSLATION_BLOCKS }), 'error'); return; }
     const pid = pairId || `pair-${Date.now()}`;
     setTranslating(true);
     const out = word ? await translateText(word, lang || 'en-US', targetLang) : null;

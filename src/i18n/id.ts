@@ -112,4 +112,17 @@ export const id: Record<string, string> = {
   'Swap': 'Tukar', 'Swap each word with its translation': 'Tukar setiap kata dengan terjemahannya', 'No word and translation pairs to swap.': 'Tidak ada pasangan kata dan terjemahan untuk ditukar.', 'Swapped {n} pairs': '{n} pasangan ditukar',
   'All notebooks': 'Semua notebook', 'View all {n} notebooks': 'Lihat semua {n} notebook', 'Sort by': 'Urutkan', 'Recently updated': 'Terbaru diperbarui', 'Name (A–Z)': 'Nama (A–Z)', 'Showing {a} of {b}': 'Menampilkan {a} dari {b}', 'Load more': 'Muat lebih banyak',
   'notecatus — vocabulary notebook': 'notecatus — notebook kosakata', 'Write words, listen on repeat, scan book pages, and quiz yourself.': 'Tulis kata, dengarkan berulang, pindai halaman buku, dan uji diri dengan kuis.',
+
+  // Batas blok per notebook
+  'Limit reached: a notebook can have at most {n} word blocks.': 'Batas tercapai: satu notebook maksimal {n} blok kata.',
+  'Limit reached: a notebook can have at most {n} translation blocks.': 'Batas tercapai: satu notebook maksimal {n} blok terjemahan.',
+  'Added {a} of {b} rows. A notebook can have at most {n} word blocks.': 'Hanya {a} dari {b} baris yang ditambahkan. Satu notebook maksimal {n} blok kata.',
+  '{n} translations were skipped. A notebook can have at most {m} translation blocks.': '{n} terjemahan dilewati. Satu notebook maksimal {m} blok terjemahan.',
+  '{n} words were skipped. A notebook can have at most {m} translation blocks.': '{n} kata dilewati. Satu notebook maksimal {m} blok terjemahan.',
+  'This notebook is full. A notebook can have at most {n} word blocks.': 'Notebook ini sudah penuh. Satu notebook maksimal {n} blok kata.',
+  'Only {n} more words fit in this notebook (max {m}). The first {n} will be added.': 'Hanya {n} kata lagi yang muat di notebook ini (maks. {m}). {n} kata pertama akan ditambahkan.',
+  '{n} words did not fit. A notebook can have at most {m} word blocks.': '{n} kata tidak muat. Satu notebook maksimal {m} blok kata.',
+  'These notebooks exceed the limit of {a} word blocks or {b} translation blocks.': 'Notebook ini melebihi batas {a} blok kata atau {b} blok terjemahan.',
+  '{n} notebooks were skipped because they exceed the block limit.': '{n} notebook dilewati karena melebihi batas blok.',
+  'Translations': 'Terjemahan',
 };

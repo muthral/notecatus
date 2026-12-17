@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useT } from '@/i18n';
 import { translateMany } from '@/services/translate';
-import { appendWords, applyTranslations, ensurePairIds, findUntranslated, isEmptyRow, newPairId, swapPairs } from '@/utils/notebookDoc';
+import { MAX_TRANSLATION_BLOCKS, MAX_WORD_BLOCKS } from '@/lib/limits';
+import { appendWordsLimited, applyTranslations, blockRoom, countBlocks, ensurePairIds, findUntranslated, newPairId, swapPairs } from '@/utils/notebookDoc';
 import LangSelect from './LangSelect';
 import BulkAddModal from './BulkAddModal';
 
@@ -44,6 +45,7 @@ export default function Toolbar({ editor, sourceLang, targetLang, onSourceLangCh
 
   /** Tambah blok kata tepat di posisi kursor (satu baris boleh berisi beberapa blok). Tanpa kursor: baris baru di akhir. */
   const addOne = () => {
+    if (countBlocks(editor.getJSON()).words >= MAX_WORD_BLOCKS) { toast(t('Limit reached: a notebook can have at most {n} word blocks.', { n: MAX_WORD_BLOCKS }), 'error'); return; }
     if (editor.isFocused) {
       const sel = editor.state.selection;
       const at = sel instanceof NodeSelection ? sel.to : sel.to;
@@ -60,16 +62,21 @@ export default function Toolbar({ editor, sourceLang, targetLang, onSourceLangCh
   };
 
   const bulkAdd = (rows: string[][]) => {
-    const kept = (editor.getJSON().content ?? []).filter((p: any) => !isEmptyRow(p));
-    const added = appendWords({ type: 'doc', content: [] }, rows.map((r) => ({ word: r[0], translation: r[1] })), sourceLang, targetLang);
-    editor.commands.setContent({ type: 'doc', content: [...kept, ...added.content] }, { emitUpdate: true });
+    const r = appendWordsLimited(editor.getJSON(), rows.map((x) => ({ word: x[0], translation: x[1] })), sourceLang, targetLang);
+    editor.commands.setContent(r.doc, { emitUpdate: true });
+    if (r.droppedWords) toast(t('Added {a} of {b} rows. A notebook can have at most {n} word blocks.', { a: r.added, b: rows.length, n: MAX_WORD_BLOCKS }), 'error');
+    else if (r.droppedTranslations) toast(t('{n} translations were skipped. A notebook can have at most {m} translation blocks.', { n: r.droppedTranslations, m: MAX_TRANSLATION_BLOCKS }), 'error');
   };
 
   /** Tambah terjemahan otomatis (gratis) hanya untuk kata yang belum punya terjemahan. Hasilnya bisa diedit. */
   const addTranslations = async () => {
     if (progress) return;
-    const pending = findUntranslated(ensurePairIds(editor.getJSON()));
-    if (!pending.length) { toast(t('All words already have translations.'), 'info'); return; }
+    const all = findUntranslated(ensurePairIds(editor.getJSON()));
+    if (!all.length) { toast(t('All words already have translations.'), 'info'); return; }
+    const room = blockRoom(countBlocks(editor.getJSON())).translations;
+    if (room === 0) { toast(t('Limit reached: a notebook can have at most {n} translation blocks.', { n: MAX_TRANSLATION_BLOCKS }), 'error'); return; }
+    const pending = all.slice(0, room);
+    if (all.length > pending.length) toast(t('{n} words were skipped. A notebook can have at most {m} translation blocks.', { n: all.length - pending.length, m: MAX_TRANSLATION_BLOCKS }), 'error');
     setProgress({ done: 0, total: pending.length });
     try {
       const byLang = new Map<string, typeof pending>();
@@ -83,7 +90,8 @@ export default function Toolbar({ editor, sourceLang, targetLang, onSourceLangCh
       // Terapkan ke dokumen TERBARU (pengguna mungkin masih mengetik saat menunggu).
       const fresh = ensurePairIds(editor.getJSON());
       const wanted = new Set(findUntranslated(fresh).map((p) => p.pairId));
-      const usable = Object.fromEntries(Object.entries(results).filter(([k]) => wanted.has(k)));
+      const roomNow = blockRoom(countBlocks(fresh)).translations;
+      const usable = Object.fromEntries(Object.entries(results).filter(([k]) => wanted.has(k)).slice(0, roomNow));
       const n = Object.keys(usable).length;
       if (n) editor.commands.setContent(applyTranslations(fresh, usable, targetLang), { emitUpdate: true });
       if (n) toast(t('{n} translations added', { n }));

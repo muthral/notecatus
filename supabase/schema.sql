@@ -211,6 +211,31 @@ end $$;
 drop trigger if exists trg_folder_limit on public.collections;
 create trigger trg_folder_limit before insert on public.collections for each row execute function public.enforce_folder_limit();
 
+-- Batas blok audio per notebook: maks. 50 blok kata/bebas dan 50 blok terjemahan (untuk semua paket).
+create or replace function public.count_audio_blocks(doc jsonb)
+returns table (words int, translations int)
+language sql immutable as $$
+  select (count(*) filter (where coalesce(b->'attrs'->>'audioType', '') <> 'translation'))::int,
+         (count(*) filter (where b->'attrs'->>'audioType' = 'translation'))::int
+  from jsonb_path_query(coalesce(doc, '{}'::jsonb), 'strict $.**{1 to last} ? (@.type == "audioBlock")') b
+$$;
+
+create or replace function public.enforce_block_limits() returns trigger
+language plpgsql as $$
+declare nw int; nt int; ow int := 0; ot int := 0;
+begin
+  select c.words, c.translations into nw, nt from public.count_audio_blocks(new.content) c;
+  if tg_op = 'UPDATE' then
+    select c.words, c.translations into ow, ot from public.count_audio_blocks(old.content) c;
+  end if;
+  -- Data lama yang sudah melebihi batas tetap boleh diedit selama tidak bertambah.
+  if nw > 50 and nw > ow then raise exception 'word_block_limit_reached' using errcode = 'P0001'; end if;
+  if nt > 50 and nt > ot then raise exception 'translation_block_limit_reached' using errcode = 'P0001'; end if;
+  return new;
+end $$;
+drop trigger if exists trg_block_limits on public.notebooks;
+create trigger trg_block_limits before insert or update of content on public.notebooks for each row execute function public.enforce_block_limits();
+
 -- Jaga user_stats.total_notebooks tetap akurat.
 create or replace function public.sync_notebook_count() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -417,9 +442,9 @@ drop policy if exists del_select on public.deletion_requests;
 create policy del_select on public.deletion_requests for select to authenticated using (user_id = auth.uid());
 
 -- ---------------------------------------------------------------------
--- 5. CEK HASIL (opsional): harus mengembalikan 10 tabel & 7 fungsi
+-- 5. CEK HASIL (opsional): harus mengembalikan 10 tabel & 8 fungsi
 -- ---------------------------------------------------------------------
 -- select count(*) from information_schema.tables where table_schema='public' and table_name in
 --  ('profiles','notebooks','collections','collection_notebooks','user_stats','quest_history','weekly_leaderboard','followers','reports','deletion_requests');
 -- select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname in
---  ('ensure_weekly_entry','add_leaderboard_points','update_user_streak','count_user_notebooks','delete_user_account','handle_new_user','set_updated_at');
+--  ('ensure_weekly_entry','add_leaderboard_points','update_user_streak','count_user_notebooks','delete_user_account','handle_new_user','set_updated_at','count_audio_blocks');

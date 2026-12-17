@@ -9,6 +9,8 @@ import { useToast } from '@/components/ui/toast';
 import NotebookEditor from '@/components/editor/NotebookEditor';
 import { makeDefaultContent } from '@/hooks/useLocalNotebook';
 import { parseAudioBlocks, countQuestions } from '@/utils/parseAudioBlocks';
+import { countBlocks } from '@/utils/notebookDoc';
+import { MAX_TRANSLATION_BLOCKS, MAX_WORD_BLOCKS } from '@/lib/limits';
 import { getProfileByUserId } from '@/services/profile';
 import { EmptyState, Loading } from '@/components/brand/Illustrations';
 import { useT } from '@/i18n';
@@ -104,6 +106,7 @@ function Editor({ notebookId, edit, user, openAuth, toast, navigate, nbs }: Edit
 
   const words = useMemo(() => parseAudioBlocks(content), [content]);
   const questions = useMemo(() => countQuestions(content), [content]);
+  const blocks = useMemo(() => countBlocks(content), [content]);
 
   const back = async () => { await flush(); navigate('/notes'); };
 
@@ -181,6 +184,12 @@ function Editor({ notebookId, edit, user, openAuth, toast, navigate, nbs }: Edit
 
       <NotebookPlayer words={words} />
 
+      {!readOnly && (
+        <p className="flex flex-wrap gap-x-4 text-xs">
+          <span className={blocks.words >= MAX_WORD_BLOCKS ? 'font-semibold text-destructive' : 'text-muted-foreground'}>{t('Words')}: {blocks.words}/{MAX_WORD_BLOCKS}</span>
+          <span className={blocks.translations >= MAX_TRANSLATION_BLOCKS ? 'font-semibold text-destructive' : 'text-muted-foreground'}>{t('Translations')}: {blocks.translations}/{MAX_TRANSLATION_BLOCKS}</span>
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">{readOnly ? (words.length ? t('Click a word to hear it.') : '') : t('Click a box to type. Press Enter for the next word.')}</p>
       {readOnly && words.length === 0 && (
         <EmptyState title={t('This notebook is empty')} action={<Button className="h-10 gap-2" onClick={() => navigate(`/notes/${nb.id}/edit`)}><PencilLine className="h-4 w-4" /> {t('Add words')}</Button>} />

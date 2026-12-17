@@ -246,7 +246,7 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
       )}
 
       <CreateNotebookModal isOpen={showCreate} onClose={() => setShowCreate(false)} onCreate={create} />
-      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} onImport={async (items) => { await nbs.importMany(items); toast(t('{n} notebooks imported', { n: items.length })); }} />
+      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} onImport={async (items, skipped) => { await nbs.importMany(items); toast(t('{n} notebooks imported', { n: items.length })); if (skipped) toast(t('{n} notebooks were skipped because they exceed the block limit.', { n: skipped }), 'error'); }} />
 
       {shareNb && (
         <ShareModal isOpen title={t('Share notebook')} shareUrl={shareNb.share_id ? `${origin}/s/${shareNb.share_id}` : ''} isPublished={!!shareNb.is_published}

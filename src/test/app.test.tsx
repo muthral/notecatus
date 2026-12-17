@@ -275,3 +275,42 @@ describe('fitur baru: dokumen, terjemahan, scan', () => {
     expect(await screen.findByRole('heading', { name: 'All notebooks' })).toBeTruthy();
   });
 });
+
+describe('batas blok per notebook (maks. 50 kata, 50 terjemahan)', () => {
+  const mk = (w: number, t: number) => ({ type: 'doc', content: [{ type: 'paragraph', content: [
+    ...Array.from({ length: w }, (_, i) => ({ type: 'audioBlock', attrs: { word: `w${i}`, audioType: 'vocabulary', pairId: `p${i}` } })),
+    ...Array.from({ length: t }, (_, i) => ({ type: 'audioBlock', attrs: { word: `t${i}`, audioType: 'translation', pairId: `p${i}` } })),
+  ] }] });
+
+  it('countBlocks memisahkan kata dan terjemahan', async () => {
+    const { countBlocks, blockRoom } = await import('@/utils/notebookDoc');
+    expect(countBlocks(mk(7, 3))).toEqual({ words: 7, translations: 3 });
+    expect(blockRoom({ words: 7, translations: 3 })).toEqual({ words: 43, translations: 47 });
+    expect(blockRoom({ words: 80, translations: 60 })).toEqual({ words: 0, translations: 0 });
+  });
+
+  it('appendWordsLimited memotong kata di atas 50 dan terjemahan di atas 50', async () => {
+    const { appendWordsLimited, countBlocks } = await import('@/utils/notebookDoc');
+    const words = Array.from({ length: 70 }, (_, i) => ({ word: `n${i}`, translation: `x${i}` }));
+    const r = appendWordsLimited(mk(0, 0), words, 'en-US', 'id-ID');
+    expect(r.added).toBe(50);
+    expect(r.droppedWords).toBe(20);
+    expect(countBlocks(r.doc)).toEqual({ words: 50, translations: 50 });
+    // notebook sudah berisi 45 kata & 48 terjemahan: sisa 5 kata, 2 terjemahan (kata tetap masuk tanpa terjemahan)
+    const r2 = appendWordsLimited(mk(45, 48), words.slice(0, 10), 'en-US', 'id-ID');
+    expect(r2.added).toBe(5);
+    expect(r2.addedTranslations).toBe(2);
+    expect(r2.droppedTranslations).toBe(3);
+    expect(countBlocks(r2.doc)).toEqual({ words: 50, translations: 50 });
+    // penuh: tidak menambah apa pun
+    expect(appendWordsLimited(mk(50, 0), words.slice(0, 3), 'en-US').added).toBe(0);
+  });
+
+  it('baris kosong bawaan tidak memakan slot saat menambah', async () => {
+    const { appendWordsLimited, countBlocks } = await import('@/utils/notebookDoc');
+    const empties = { type: 'doc', content: Array.from({ length: 5 }, () => ({ type: 'paragraph', content: [{ type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', pairId: 'z' } }] })) };
+    const r = appendWordsLimited(empties, Array.from({ length: 50 }, (_, i) => ({ word: `k${i}` })), 'en-US');
+    expect(r.added).toBe(50);
+    expect(countBlocks(r.doc).words).toBe(50);
+  });
+});
