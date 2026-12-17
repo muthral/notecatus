@@ -11,6 +11,7 @@ import { useT } from '@/i18n';
 // Halaman dipecah per rute supaya muat awal lebih ringan.
 const NotesPage = lazy(() => import('@/pages/NotesPage'));
 const NotebookPage = lazy(() => import('@/pages/NotebookPage'));
+const ScanPage = lazy(() => import('@/pages/ScanPage'));
 const QuizPage = lazy(() => import('@/pages/QuizPage'));
 const QuestPage = lazy(() => import('@/pages/QuestPage'));
 const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage'));
@@ -66,6 +67,8 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route element={<AppShell />}>
           <Route path="/notes" element={<NotesPage />} />
+          <Route path="/notebooks" element={<NotesPage mode="all" />} />
+          <Route path="/scan" element={<ScanPage />} />
           <Route path="/notes/:id" element={<NotebookPage />} />
           <Route path="/notes/:id/edit" element={<NotebookPage edit />} />
           <Route path="/play" element={<Navigate to="/notes" replace />} />

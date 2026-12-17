@@ -15,12 +15,13 @@ interface Props {
   targetLang?: string;
   onSourceLangChange?: (l: string) => void;
   onTargetLangChange?: (l: string) => void;
+  onSwapLangs?: () => void;
   maxHeight?: string;
 }
 
 export default function NotebookEditor({
   content, onChange, editable = true, sourceLang = 'en-US', targetLang = 'id-ID',
-  onSourceLangChange, onTargetLangChange, maxHeight = '62vh',
+  onSourceLangChange, onTargetLangChange, onSwapLangs, maxHeight = '62vh',
 }: Props) {
   const t = useT();
   const targetRef = useRef(targetLang);
@@ -45,7 +46,7 @@ export default function NotebookEditor({
     <div className="overflow-hidden rounded-2xl border bg-card">
       {editable && (
         <Toolbar editor={editor} sourceLang={sourceLang} targetLang={targetLang}
-          onSourceLangChange={onSourceLangChange ?? (() => {})} onTargetLangChange={onTargetLangChange ?? (() => {})} />
+          onSourceLangChange={onSourceLangChange ?? (() => {})} onTargetLangChange={onTargetLangChange ?? (() => {})} onSwapLangs={onSwapLangs ?? (() => {})} />
       )}
       <div className="paper overflow-y-auto px-4 sm:px-6" style={{ maxHeight }}>
         <EditorContent editor={editor} />

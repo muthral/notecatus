@@ -192,3 +192,86 @@ describe('alur tamu', () => {
     expect(localStorage.getItem('theme')).toBe('light');
   });
 });
+
+describe('fitur baru: dokumen, terjemahan, scan', () => {
+  const row = (blocks: any[]) => ({ type: 'paragraph', content: blocks });
+  const b = (word: string, audioType: string, pairId: string, lang = 'en-US') => ({ type: 'audioBlock', attrs: { word, audioType, lang, pairId } });
+
+  it('swapPairs menukar kata↔terjemahan pada posisinya', async () => {
+    const { swapPairs } = await import('@/utils/notebookDoc');
+    const doc = { type: 'doc', content: [row([b('book', 'vocabulary', 'p1', 'en-US'), b('buku', 'translation', 'p1', 'id-ID')]), row([b('lonely', 'vocabulary', 'p2')])] };
+    const r = swapPairs(doc);
+    expect(r.swapped).toBe(1);
+    const [first, second] = r.doc.content[0].content;
+    expect(first.attrs).toMatchObject({ word: 'buku', lang: 'id-ID', audioType: 'vocabulary' });
+    expect(second.attrs).toMatchObject({ word: 'book', lang: 'en-US', audioType: 'translation' });
+    expect(r.doc.content[1].content[0].attrs.word).toBe('lonely'); // tanpa pasangan: tidak berubah
+  });
+
+  it('terjemahan hanya ditambah ke kata yang belum punya, tanpa menimpa', async () => {
+    const { ensurePairIds, findUntranslated, applyTranslations } = await import('@/utils/notebookDoc');
+    const doc = ensurePairIds({ type: 'doc', content: [
+      row([b('book', 'vocabulary', 'p1'), b('buku', 'translation', 'p1', 'id-ID')]),
+      row([b('house', 'vocabulary', ''), b('', 'vocabulary', 'p3')]),
+    ] });
+    const todo = findUntranslated(doc);
+    expect(todo.map((x) => x.word)).toEqual(['house']); // 'book' sudah punya; blok kosong dilewati
+    const out = applyTranslations(doc, { [todo[0].pairId]: 'rumah', p1: 'BUKAN-INI' }, 'id-ID');
+    const words = out.content.flatMap((p: any) => p.content.filter((n: any) => n.type === 'audioBlock').map((n: any) => n.attrs.word));
+    expect(words).toEqual(['book', 'buku', 'house', 'rumah', '']);
+  });
+
+  it('appendWords membuang baris kosong bawaan dan menambah baris baru', async () => {
+    const { appendWords } = await import('@/utils/notebookDoc');
+    const doc = { type: 'doc', content: [row([b('', 'vocabulary', 'a')]), row([b('keep', 'vocabulary', 'k')])] };
+    const out = appendWords(doc, [{ word: 'alpha', translation: 'alfa' }, { word: 'beta' }], 'en-US', 'id-ID');
+    const words = out.content.map((p: any) => p.content.filter((n: any) => n.type === 'audioBlock').map((n: any) => n.attrs.word));
+    expect(words).toEqual([['keep'], ['alpha', 'alfa'], ['beta']]);
+  });
+
+  it('translate service: MyMemory → cadangan Lingva → cache', async () => {
+    const { translateText } = await import('@/services/translate');
+    const calls: string[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      calls.push(String(url));
+      if (String(url).includes('mymemory')) return new Response(JSON.stringify({ responseStatus: 200, responseData: { translatedText: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY' } }));
+      return new Response(JSON.stringify({ translation: 'rumah' }));
+    }) as any;
+    expect(await translateText('house', 'en-US', 'id-ID')).toBe('rumah');
+    expect(calls.some((c) => c.includes('mymemory'))).toBe(true);
+    expect(calls.some((c) => c.includes('lingva'))).toBe(true);
+    const before = calls.length;
+    expect(await translateText('House', 'en-US', 'id-ID')).toBe('rumah'); // dari cache
+    expect(calls.length).toBe(before);
+    globalThis.fetch = (async () => { throw new Error('offline'); }) as any;
+    expect(await translateText('table', 'en-US', 'id-ID')).toBeNull();
+    expect(await translateText('same', 'en-US', 'en-GB')).toBeNull(); // bahasa sama
+    globalThis.fetch = orig;
+  });
+
+  it('extractVocabulary: stopword, nama diri, sambung tanda hubung, dedupe', async () => {
+    const { extractVocabulary } = await import('@/utils/wordExtract');
+    const w = (text: string, confidence = 90) => ({ text, confidence });
+    const lines = [
+      { text: 'The old lighthouse keeper met Marcus near the lighthouse.', confidence: 90, words: ['The', 'old', 'lighthouse', 'keeper', 'met', 'Marcus', 'near', 'the', 'lighthouse.'].map((x) => w(x)) },
+      { text: 'She felt wander- lust and 42 blurry', confidence: 90, words: [w('She'), w('felt'), w('wander-'), w('lust'), w('and'), w('42'), w('blurry', 20)] },
+    ];
+    // baris kedua: "wander-" di akhir baris + "lust" di awal baris berikutnya
+    const two = [lines[0], { text: 'She felt wander-', confidence: 90, words: [w('She'), w('felt'), w('wander-')] }, { text: 'lust and 42 blurry', confidence: 90, words: [w('lust'), w('and'), w('42'), w('blurry', 20)] }];
+    const out = extractVocabulary(two, 'en-US').map((x) => x.word);
+    expect(out).toEqual(['old', 'lighthouse', 'keeper', 'met', 'near', 'felt', 'wanderlust']);
+    expect(out).not.toContain('marcus'); // nama diri
+    expect(out).not.toContain('blurry'); // confidence rendah
+  });
+
+  it('halaman Scan tampil untuk tamu; /notebooks memakai mode semua', async () => {
+    renderAt('/scan');
+    expect(await screen.findByRole('heading', { name: 'Scan a book page' })).toBeTruthy();
+    expect(screen.getByText('Take photo')).toBeTruthy();
+    expect(screen.getByText('Choose from gallery')).toBeTruthy();
+    cleanup();
+    renderAt('/notebooks');
+    expect(await screen.findByRole('heading', { name: 'All notebooks' })).toBeTruthy();
+  });
+});

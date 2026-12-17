@@ -7,7 +7,7 @@ Personal vocabulary notebook: write words, play audio on repeat, take quizzes.
 npm install
 cp .env.example .env     # isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY (Supabase → Project Settings → API)
 npm run dev              # http://localhost:5173
-npm test                 # 17 test otomatis
+npm test                 # test otomatis
 npm run build
 ```
 
@@ -21,6 +21,11 @@ Aktivasi Premium manual (setelah user DM Instagram @notecatus):
 ```sql
 update profiles set is_premium = true where id = (select id from auth.users where email = 'user@email.com');
 ```
+
+## Fitur Scan & terjemahan otomatis
+- **Scan**: OCR berjalan di browser dengan Tesseract.js (gratis, tanpa server). Mesin dan data bahasa diunduh dari CDN saat scan pertama, jadi perlu internet. Foto tidak diunggah ke server mana pun.
+- **Terjemahan otomatis**: MyMemory (utama) lalu Lingva (cadangan), keduanya gratis tanpa API key. Hasil di-cache di perangkat. Opsional isi `VITE_MYMEMORY_EMAIL` di `.env` untuk kuota harian lebih besar.
+- **Android (Capacitor)**: tambahkan `<uses-permission android:name="android.permission.CAMERA" />` di `AndroidManifest.xml` agar pratinjau kamera bisa dipakai; tombol galeri dan kamera sistem tetap berfungsi tanpa itu.
 
 ## Aturan produk
 - Tamu: 1 notebook (draf di perangkat), putar audio, latihan kuis. Menyimpan → login; draf otomatis pindah ke akun.

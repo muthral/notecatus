@@ -1,10 +1,12 @@
 // src/components/editor/AudioBlockView.tsx
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Languages, Volume2 } from 'lucide-react';
+import { Languages, Loader2, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { speakOnce } from '@/utils/speak';
-import { translate as t } from '@/i18n';
+import { useT } from '@/i18n';
+import { useToast } from '@/components/ui/toast';
+import { translateText } from '@/services/translate';
 
 const COLORS: Record<string, string> = {
   vocabulary: 'bg-accent text-accent-foreground border-primary/20',
@@ -20,6 +22,9 @@ function blockPositions(editor: NodeViewProps['editor']) {
 }
 
 export default function AudioBlockView({ node, updateAttributes, editor, getPos, selected, extension }: NodeViewProps) {
+  const t = useT();
+  const toast = useToast();
+  const [translating, setTranslating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState<string>(node.attrs.word || '');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -88,18 +93,26 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
     return found;
   })();
 
-  const addTranslation = (e: React.MouseEvent) => {
+  /** Tambah terjemahan otomatis (gratis) untuk blok ini; bisa diedit setelahnya. Gagal → blok kosong untuk diketik manual. */
+  const addTranslation = async (e: React.MouseEvent) => {
     e.stopPropagation(); e.preventDefault();
+    if (translating) return;
+    const pid = pairId || `pair-${Date.now()}`;
+    setTranslating(true);
+    const out = word ? await translateText(word, lang || 'en-US', targetLang) : null;
+    setTranslating(false);
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     if (pos === undefined) return;
-    const pid = pairId || `pair-${Date.now()}`;
     const chain = editor.chain();
     if (!pairId) chain.command(({ tr }) => { tr.setNodeAttribute(pos, 'pairId', pid); return true; });
-    chain.insertContentAt(pos + node.nodeSize, [{ type: 'text', text: ' ' }, { type: 'audioBlock', attrs: { word: '', audioType: 'translation', lang: targetLang, pairId: pid } }]).run();
-    requestAnimationFrame(() => {
-      const t = blockPositions(editor).find((b) => b.node.attrs.audioType === 'translation' && b.node.attrs.pairId === pid);
-      if (t) editor.chain().setNodeSelection(t.pos).run();
-    });
+    chain.insertContentAt(pos + node.nodeSize, [{ type: 'text', text: ' ' }, { type: 'audioBlock', attrs: { word: out ?? '', audioType: 'translation', lang: targetLang, pairId: pid } }]).run();
+    if (!out) {
+      if (word) toast(t('Could not translate. You can type it manually.'), 'error');
+      requestAnimationFrame(() => {
+        const tr = blockPositions(editor).find((b) => b.node.attrs.audioType === 'translation' && b.node.attrs.pairId === pid);
+        if (tr) editor.chain().setNodeSelection(tr.pos).run();
+      });
+    }
   };
 
   return (
@@ -136,7 +149,7 @@ export default function AudioBlockView({ node, updateAttributes, editor, getPos,
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-60 hover:opacity-100"><Volume2 className="h-3 w-3" /></button>
       {editable && !hasTranslation && (
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={addTranslation} title={t('Add translation')} aria-label={t('Add translation')}
-          className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-50 hover:opacity-100"><Languages className="h-3 w-3" /></button>
+          className="flex h-4 w-4 shrink-0 items-center justify-center rounded opacity-50 hover:opacity-100">{translating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Languages className="h-3 w-3" />}</button>
       )}
     </NodeViewWrapper>
   );

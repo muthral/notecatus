@@ -10,15 +10,25 @@ function initial(): Lang {
   try { return localStorage.getItem(KEY) === 'id' ? 'id' : 'en'; } catch { return 'en'; }
 }
 let current: Lang = typeof window === 'undefined' ? 'en' : initial();
-if (typeof document !== 'undefined') document.documentElement.lang = current;
 
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const getLang = () => current;
+
+function syncMeta() {
+  if (typeof document === 'undefined') return;
+  const title = translate('notecatus — vocabulary notebook');
+  document.title = title;
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content', title);
+  const desc = translate('Write words, listen on repeat, scan book pages, and quiz yourself.');
+  document.querySelector('meta[property="og:description"]')?.setAttribute('content', desc);
+  document.querySelector('meta[name="description"]')?.setAttribute('content', `notecatus — ${desc}`);
+}
 
 export function setLang(l: Lang) {
   current = l;
   try { localStorage.setItem(KEY, l); } catch { /* private mode */ }
   document.documentElement.lang = l;
+  syncMeta();
   listeners.forEach((fn) => fn());
 }
 
@@ -41,3 +51,5 @@ export function useLang() {
 }
 
 export const dateLocale = () => (current === 'id' ? 'id-ID' : 'en-US');
+
+if (typeof document !== 'undefined') { document.documentElement.lang = current; if (current !== 'en') syncMeta(); }

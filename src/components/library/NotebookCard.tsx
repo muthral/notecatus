@@ -32,6 +32,7 @@ export function timeAgo(iso: string): string {
 
 export default function NotebookCard({ notebook, isLoggedIn, onOpen, onQuiz, onEdit, onDelete, onShare, onTogglePublic, onAddToCollection }: Props) {
   const [menu, setMenu] = useState(false);
+  const [up, setUp] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { total, questions } = useMemo(() => ({ total: parseAudioBlocks(notebook.content).length, questions: countQuestions(notebook.content) }), [notebook.content]);
   const { lang } = useLang();
@@ -51,16 +52,16 @@ export default function NotebookCard({ notebook, isLoggedIn, onOpen, onQuiz, onE
   const tint = TINTS[hash(notebook.id) % TINTS.length];
 
   return (
-    <article className={cn('group relative flex min-h-44 flex-col justify-between rounded-2xl p-5 transition duration-200 hover:-translate-y-1', tint)}
+    <article className={cn('group relative flex min-h-44 flex-col justify-between rounded-2xl p-5 transition duration-200 hover:-translate-y-1', tint, menu && 'z-30')}
       draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', notebook.id); e.dataTransfer.effectAllowed = 'move'; }}>
       <button onClick={() => onOpen(notebook.id)} className="absolute inset-0 rounded-2xl" aria-label={tr('Open {title}', { title: notebook.title })} />
 
       <div className="relative flex items-center justify-between">
         <ArrowUpRight className="pointer-events-none h-4 w-4 text-muted-foreground" />
         <div ref={ref} className="relative">
-          <button className="rounded-lg p-1 text-muted-foreground hover:bg-background/50 hover:text-foreground" aria-label={tr('More options')} aria-expanded={menu} onClick={() => setMenu((m) => !m)}><EllipsisVertical className="h-4 w-4" /></button>
+          <button className="rounded-lg p-1 text-muted-foreground hover:bg-background/50 hover:text-foreground" aria-label={tr('More options')} aria-expanded={menu} onClick={() => { const r = ref.current?.getBoundingClientRect(); setUp(!!r && window.innerHeight - r.bottom < 300); setMenu((m) => !m); }}><EllipsisVertical className="h-4 w-4" /></button>
           {menu && (
-            <div className="vk-pop absolute right-0 top-full z-30 mt-1 w-52 rounded-xl border bg-popover p-1.5 shadow-soft" role="menu">
+            <div className={cn('vk-pop absolute right-0 z-30 w-52 rounded-xl border bg-popover p-1.5 shadow-soft', up ? 'bottom-full mb-1' : 'top-full mt-1')} role="menu">
               <button className={item} role="menuitem" onClick={() => { setMenu(false); onEdit(notebook.id); }}><Pencil className="h-4 w-4" /> {tr('Edit')}</button>
               <button className={item} role="menuitem" disabled={questions === 0} onClick={() => { setMenu(false); onQuiz(notebook.id); }}><HelpCircle className="h-4 w-4" /> {tr('Start quiz')}</button>
               {isLoggedIn && <button className={item} role="menuitem" onClick={() => { setMenu(false); onAddToCollection(notebook.id); }}><FolderPlus className="h-4 w-4" /> {tr('Add to folder')}</button>}

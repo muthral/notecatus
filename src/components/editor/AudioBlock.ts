@@ -8,7 +8,7 @@ declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     audioBlock: {
       insertAudioBlock: (audioType?: string, lang?: string) => ReturnType;
-      deleteAudioBlockWithPair: () => ReturnType;
+      deleteAudioBlock: () => ReturnType;
     };
   }
 }
@@ -44,34 +44,20 @@ export const AudioBlock = Node.create({
         ({ commands }) =>
           commands.insertContent({ type: 'audioBlock', attrs: { word: '', audioType, lang, pairId: '' } }),
 
-      // Delete the selected block (or the one left of the cursor) together with its translation pair.
-      deleteAudioBlockWithPair:
+      // Hapus HANYA blok yang dipilih (atau yang tepat di kiri kursor). Pasangannya tidak ikut terhapus.
+      deleteAudioBlock:
         () =>
         ({ state, dispatch }) => {
-          const { selection, doc } = state;
-          let target: { pos: number; pairId: string } | null = null;
-
+          const { selection } = state;
+          let range: [number, number] | null = null;
           if (selection instanceof NodeSelection && selection.node.type.name === 'audioBlock') {
-            target = { pos: selection.from, pairId: selection.node.attrs.pairId };
+            range = [selection.from, selection.to];
           } else {
             const before = selection.$from.nodeBefore;
-            if (selection.empty && before?.type.name === 'audioBlock') {
-              target = { pos: selection.from - before.nodeSize, pairId: before.attrs.pairId };
-            }
+            if (selection.empty && before?.type.name === 'audioBlock') range = [selection.from - before.nodeSize, selection.from];
           }
-          if (!target) return false;
-
-          const ranges: [number, number][] = [[target.pos, target.pos + 1]];
-          if (target.pairId) {
-            doc.descendants((n, p) => {
-              if (n.type.name === 'audioBlock' && n.attrs.pairId === target!.pairId && p !== target!.pos) ranges.push([p, p + n.nodeSize]);
-            });
-          }
-          if (dispatch) {
-            const tr = state.tr;
-            ranges.sort((a, b) => b[0] - a[0]).forEach(([from, to]) => tr.delete(from, to));
-            dispatch(tr.scrollIntoView());
-          }
+          if (!range) return false;
+          if (dispatch) dispatch(state.tr.delete(range[0], range[1]).scrollIntoView());
           return true;
         },
     };
@@ -79,11 +65,11 @@ export const AudioBlock = Node.create({
 
   addKeyboardShortcuts() {
     return {
-      Backspace: () => this.editor.commands.deleteAudioBlockWithPair(),
+      Backspace: () => this.editor.commands.deleteAudioBlock(),
       Delete: () => {
         const { selection } = this.editor.state;
         return selection instanceof NodeSelection && selection.node.type.name === 'audioBlock'
-          ? this.editor.commands.deleteAudioBlockWithPair()
+          ? this.editor.commands.deleteAudioBlock()
           : false;
       },
     };

@@ -187,7 +187,8 @@ function Editor({ notebookId, edit, user, openAuth, toast, navigate, nbs }: Edit
       )}
 
       <NotebookEditor content={content} onChange={setContent} editable={!readOnly}
-        sourceLang={sourceLang} targetLang={targetLang} onSourceLangChange={setSourceLang} onTargetLangChange={setTargetLang} />
+        sourceLang={sourceLang} targetLang={targetLang} onSourceLangChange={setSourceLang} onTargetLangChange={setTargetLang}
+        onSwapLangs={() => { setSourceLang(targetLang); setTargetLang(sourceLang); }} />
     </div>
   );
 }

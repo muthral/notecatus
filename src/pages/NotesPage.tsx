@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Cloud, FolderPlus, Upload } from 'lucide-react';
+import { ArrowLeft, Cloud, FolderPlus, ScanLine, Upload } from 'lucide-react';
 import { useT } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,10 @@ import CreateNotebookModal from '@/components/CreateNotebookModal';
 import { EmptyState, Loading } from '@/components/brand/Illustrations';
 import type { Collection, Notebook } from '@/types';
 
-export default function NotesPage() {
+const PREVIEW_COUNT = 8;
+const PAGE_SIZE = 24;
+
+export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) {
   const t = useT();
   const navigate = useNavigate();
   const toast = useToast();
@@ -36,6 +39,8 @@ export default function NotesPage() {
   const limits = limitsFor(user?.is_premium);
 
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'recent' | 'name'>('recent');
+  const [visible, setVisible] = useState(PAGE_SIZE);
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [newColName, setNewColName] = useState('');
@@ -103,21 +108,27 @@ export default function NotesPage() {
     [addTo, col.collections, col.collectionNotebooks]
   );
 
-  const filtered = nbs.notebooks.filter((n) => n.title.toLowerCase().includes(search.toLowerCase()));
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = nbs.notebooks.filter((n) => n.title.toLowerCase().includes(q));
+    return sort === 'name' ? [...list].sort((a, b) => a.title.localeCompare(b.title)) : list;
+  }, [nbs.notebooks, search, sort]);
+  const isAll = mode === 'all';
+  const shown = isAll ? filtered.slice(0, visible) : nbs.notebooks.slice(0, PREVIEW_COUNT);
   const totalWords = useMemo(() => nbs.notebooks.reduce((sum, n) => sum + parseAudioBlocks(n.content).length, 0), [nbs.notebooks]);
   const origin = window.location.origin;
 
   return (
     <div className="space-y-11">
-      <section className="flex flex-wrap items-end justify-between gap-3">
+      <section className="flex items-start gap-2">
+        {isAll && <Button variant="ghost" size="icon-lg" className="mt-1" onClick={() => navigate('/notes')} aria-label={t('Back')}><ArrowLeft className="h-5 w-5" /></Button>}
         <div>
-          <h1 className="font-heading text-4xl tracking-tight">{t('Notebooks')}</h1>
+          <h1 className="font-heading text-4xl tracking-tight">{isAll ? t('All notebooks') : t('Notebooks')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('{n} notebooks', { n: nbs.notebooks.length })} · {t('{n} words', { n: totalWords })}</p>
         </div>
-        <Button className="h-10 px-5" onClick={startNew}>{t('New notebook')}</Button>
       </section>
 
-      {!isLoggedIn && (
+      {!isLoggedIn && !isAll && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4">
           <Cloud className="h-5 w-5 shrink-0 text-primary" />
           <p className="min-w-0 flex-1 text-sm">{t('You are not signed in. Notebooks are stored on this device only.')}</p>
@@ -126,14 +137,19 @@ export default function NotesPage() {
       )}
 
       {/* Kartu aksi utama dengan latar tema */}
+      {!isAll && (
       <section className="overflow-hidden rounded-2xl border bg-card md:grid md:grid-cols-[1.3fr_1fr]">
         <div className="p-7 md:p-9">
           <h2 className="font-heading text-3xl">{t('Create a notebook')}</h2>
           <p className="mt-2 max-w-sm text-sm text-muted-foreground">{t('Pick a language, add words, then play audio or take a quiz.')}</p>
-          <Button className="mt-6 h-11 px-6" onClick={startNew}>{t('New notebook')}</Button>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Button className="h-11 px-6" onClick={startNew}>{t('New notebook')}</Button>
+            <Button variant="outline" className="h-11 gap-2 px-5" onClick={() => navigate('/scan')}><ScanLine className="h-4 w-4" /> {t('Scan a book page')}</Button>
+          </div>
         </div>
         <div className="art min-h-32" aria-hidden />
       </section>
+      )}
 
       {/* NOTEBOOK */}
       <section aria-labelledby="nb-h">
@@ -145,28 +161,44 @@ export default function NotesPage() {
           {isLoggedIn && <Button variant="ghost" className="h-8 gap-1.5 text-xs text-muted-foreground" onClick={() => setShowImport(true)}><Upload className="h-3.5 w-3.5" /> {t('Import')}</Button>}
         </div>
 
-        {nbs.notebooks.length > 0 && (
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search notebooks')} aria-label={t('Search notebooks')} className="mb-4 h-11 w-full bg-card md:w-72" />
+        {isAll && nbs.notebooks.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <Input value={search} onChange={(e) => { setSearch(e.target.value); setVisible(PAGE_SIZE); }} placeholder={t('Search notebooks')} aria-label={t('Search notebooks')} className="h-11 min-w-0 flex-1 bg-card sm:max-w-xs" />
+            <select value={sort} onChange={(e) => setSort(e.target.value as 'recent' | 'name')} aria-label={t('Sort by')} className="h-11 rounded-lg border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <option value="recent">{t('Recently updated')}</option><option value="name">{t('Name (A–Z)')}</option>
+            </select>
+          </div>
         )}
 
         {nbs.loading ? <Loading label={t('Loading…')} /> : nbs.notebooks.length === 0 ? (
           <EmptyState title={t('No notebooks yet')} action={<Button className="h-11 px-6" onClick={startNew}>{t('Create notebook')}</Button>} />
-        ) : filtered.length === 0 ? (
+        ) : isAll && filtered.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{t('No notebooks match “{q}”.', { q: search })}</p>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {filtered.map((nb) => (
-              <NotebookCard key={nb.id} notebook={nb} isLoggedIn={isLoggedIn}
-                onOpen={(id) => navigate(`/notes/${id}`)} onQuiz={(id) => navigate(`/quiz/${id}`)} onEdit={(id) => navigate(`/notes/${id}/edit`)}
-                onDelete={(id) => setDel({ type: 'notebook', id, name: nbs.get(id)?.title || t('this notebook') })}
-                onShare={(id) => setShareNb(nbs.get(id))} onTogglePublic={togglePublicNb} onAddToCollection={(id) => setAddTo(nbs.get(id))} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {shown.map((nb) => (
+                <NotebookCard key={nb.id} notebook={nb} isLoggedIn={isLoggedIn}
+                  onOpen={(id) => navigate(`/notes/${id}`)} onQuiz={(id) => navigate(`/quiz/${id}`)} onEdit={(id) => navigate(`/notes/${id}/edit`)}
+                  onDelete={(id) => setDel({ type: 'notebook', id, name: nbs.get(id)?.title || t('this notebook') })}
+                  onShare={(id) => setShareNb(nbs.get(id))} onTogglePublic={togglePublicNb} onAddToCollection={(id) => setAddTo(nbs.get(id))} />
+              ))}
+            </div>
+            {!isAll && nbs.notebooks.length > PREVIEW_COUNT && (
+              <div className="mt-5 flex justify-center"><Button variant="outline" className="h-10 px-6" onClick={() => navigate('/notebooks')}>{t('View all {n} notebooks', { n: nbs.notebooks.length })}</Button></div>
+            )}
+            {isAll && filtered.length > visible && (
+              <div className="mt-5 flex flex-col items-center gap-2">
+                <p className="text-xs text-muted-foreground">{t('Showing {a} of {b}', { a: visible, b: filtered.length })}</p>
+                <Button variant="outline" className="h-10 px-6" onClick={() => setVisible((v) => v + PAGE_SIZE)}>{t('Load more')}</Button>
+              </div>
+            )}
+          </>
         )}
       </section>
 
       {/* FOLDER */}
-      {isLoggedIn && (
+      {isLoggedIn && !isAll && (
         <section aria-labelledby="col-h">
           <div className="mb-5 flex items-center justify-between">
             <div>
@@ -197,6 +229,7 @@ export default function NotesPage() {
       )}
 
       {/* PROGRESS */}
+      {!isAll && (
       <section>
         <h2 className="mb-5 font-heading text-2xl">{t('Progress')}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -210,6 +243,7 @@ export default function NotesPage() {
           ))}
         </div>
       </section>
+      )}
 
       <CreateNotebookModal isOpen={showCreate} onClose={() => setShowCreate(false)} onCreate={create} />
       <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} onImport={async (items) => { await nbs.importMany(items); toast(t('{n} notebooks imported', { n: items.length })); }} />

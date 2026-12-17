@@ -8,7 +8,7 @@ import { useT } from '@/i18n';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const PAUSES = [0.5, 1, 2, 3, 5];
-const TIMERS = [0, 15, 30, 60];
+const TIMERS = [0, 2, 5, 15, 30, 45];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Pemutar audio di dalam notebook: tombol Putar + ikon pengaturan kecil (kecepatan, jeda, timer). */
@@ -26,21 +26,21 @@ export default function NotebookPlayer({ words }: { words: PlayerWord[] }) {
 
   return (
     <div className="rounded-2xl border bg-card">
-      <div className="flex items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
+      <div className="flex flex-wrap items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
         <Button className="h-10 gap-2 px-4 font-semibold" onClick={toggle} disabled={empty || !p.supported} aria-label={t('Play audio')}>
           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           {playing ? t('Pause') : paused ? t('Resume') : t('Play audio')}
         </Button>
         <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('Audio settings')} title={t('Audio settings')}><Settings2 className="h-5 w-5" /></Button>
 
-        <div className="min-w-0 flex-1 px-1" aria-live="polite">
+        <div className="order-last min-w-0 basis-full px-1 sm:order-none sm:basis-0 sm:flex-1" aria-live="polite">
           {empty ? <p className="truncate text-sm text-muted-foreground">{t('Add words to play audio')}</p>
             : idle ? <p className="truncate text-sm text-muted-foreground">{t('{n} words', { n: words.length })}</p>
             : <p className="flex items-center gap-2 truncate text-sm"><SoundWave active={playing} /><span className="truncate font-semibold">{p.currentWord}</span><span className="shrink-0 text-xs text-muted-foreground">{p.position + 1}/{p.total}</span></p>}
         </div>
 
         {!idle && (
-          <div className="flex items-center">
+          <div className="ml-auto flex items-center sm:ml-0">
             {p.sleepRemaining > 0 && <span className="mr-1 text-xs text-muted-foreground">{fmt(p.sleepRemaining)}</span>}
             <Button variant="ghost" size="icon" onClick={p.previous} aria-label={t('Previous')}><SkipBack className="h-4 w-4" /></Button>
             <Button variant="ghost" size="icon" onClick={p.next} aria-label={t('Next')}><SkipForward className="h-4 w-4" /></Button>
