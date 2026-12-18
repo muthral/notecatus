@@ -105,7 +105,7 @@ export default function ScanPage() {
       if (!nb) {
         const check = nbs.canCreate();
         if (!check.ok) {
-          if (check.reason === 'guest-limit') openAuth(t('Guests can keep 1 notebook on this device. Sign in to create more. Your current notebook will be moved to your account.'));
+          if (check.reason === 'guest-limit') openAuth(t('Guests can keep 3 notebooks on this device. Sign in to create more. Your notebooks will be moved to your account.'));
           else openPremium();
           return;
         }
@@ -213,7 +213,7 @@ export default function ScanPage() {
                 <option value={NEW}>＋ {t('New notebook')}</option>
               </select>
             </div>
-            {dest === NEW && <Input className="h-11" value={newTitle} maxLength={100} onChange={(e) => setNewTitle(e.target.value)} placeholder={t('Scanned words')} aria-label={t('Name')} />}
+            {dest === NEW && <Input className="h-11" value={newTitle} maxLength={100} onChange={(e) => setNewTitle(e.target.value)} placeholder={t('Title')} aria-label={t('Name')} />}
 
             <label className="flex cursor-pointer items-center gap-3 text-sm">
               <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={withTranslation} onChange={(e) => setWithTranslation(e.target.checked)} />

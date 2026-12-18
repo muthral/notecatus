@@ -1,3 +1,4 @@
+import ExportImageModal from '@/components/ExportImageModal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, CloudOff, Download, HelpCircle, Loader2, PencilLine, Save, Eye, ListChecks } from 'lucide-react';
@@ -50,6 +51,7 @@ function Editor({ notebookId, edit, user, openAuth, toast, navigate, nbs }: Edit
   const readOnly = !edit;
 
   const [title, setTitle] = useState((nb.title || '').slice(0, 100));
+  const [asImage, setAsImage] = useState(false);
   const [sourceLang, setSourceLang] = useState(nb.sourceLang || 'en-US');
   const [targetLang, setTargetLang] = useState(nb.targetLang || 'id-ID');
   const [content, setContent] = useState<any>(() => (nb.content?.type === 'doc' ? nb.content : makeDefaultContent(nb.sourceLang)));
@@ -173,6 +175,7 @@ function Editor({ notebookId, edit, user, openAuth, toast, navigate, nbs }: Edit
             <Button className="h-10 gap-2 px-5" onClick={() => go(`/quiz/${nb.id}`)} disabled={!questions}><HelpCircle className="h-4 w-4" /> {t('Quiz')}</Button>
             <Button variant="outline" className="h-10 gap-2 px-5" onClick={() => navigate(`/notes/${nb.id}/edit`)}><PencilLine className="h-4 w-4" /> {t('Edit')}</Button>
             {!isGuest && <Button variant="ghost" className="h-10 gap-2" onClick={exportJson}><Download className="h-4 w-4" /> {t('Export')}</Button>}
+            <Button variant="ghost" className="h-10 gap-2" onClick={() => setAsImage(true)}><Download className="h-4 w-4" /> {t('Save as image')}</Button>
           </>
         ) : (
           <>
@@ -183,6 +186,7 @@ function Editor({ notebookId, edit, user, openAuth, toast, navigate, nbs }: Edit
       </div>
 
       <NotebookPlayer words={words} />
+      <ExportImageModal isOpen={asImage} onClose={() => setAsImage(false)} title={title} content={content} />
 
       {!readOnly && (
         <p className="flex flex-wrap gap-x-4 text-xs">
@@ -191,9 +195,6 @@ function Editor({ notebookId, edit, user, openAuth, toast, navigate, nbs }: Edit
         </p>
       )}
       <p className="text-xs text-muted-foreground">{readOnly ? (words.length ? t('Click a word to hear it.') : '') : t('Click a box to type. Press Enter for the next word.')}</p>
-      {readOnly && words.length === 0 && (
-        <EmptyState title={t('This notebook is empty')} action={<Button className="h-10 gap-2" onClick={() => navigate(`/notes/${nb.id}/edit`)}><PencilLine className="h-4 w-4" /> {t('Add words')}</Button>} />
-      )}
 
       <NotebookEditor content={content} onChange={setContent} editable={!readOnly}
         sourceLang={sourceLang} targetLang={targetLang} onSourceLangChange={setSourceLang} onTargetLangChange={setTargetLang}

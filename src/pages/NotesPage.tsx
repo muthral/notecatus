@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { vocabTemplate } from '@/utils/template';
 import { ArrowLeft, Cloud, FolderPlus, ScanLine, Upload } from 'lucide-react';
 import { useT } from '@/i18n';
 import { Button } from '@/components/ui/button';
@@ -52,22 +53,59 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
 
   const { loadCollections } = col;
   useEffect(() => { loadCollections(); }, [loadCollections]);
+  // Saat menyeret kartu ke tepi atas/bawah layar, halaman ikut bergulir.
+  useEffect(() => {
+    const onDragOver = (e: DragEvent) => {
+      const edge = 110;
+      if (e.clientY < edge) window.scrollBy(0, -18);
+      else if (e.clientY > window.innerHeight - edge) window.scrollBy(0, 18);
+    };
+    window.addEventListener('dragover', onDragOver);
+    return () => window.removeEventListener('dragover', onDragOver);
+  }, []);
 
   const isLoggedIn = !!user;
 
   const startNew = () => {
     const check = nbs.canCreate();
     if (!check.ok) {
-      if (check.reason === 'guest-limit') openAuth(t('Guests can keep 1 notebook on this device. Sign in to create more. Your current notebook will be moved to your account.'));
+      if (check.reason === 'guest-limit') openAuth(t('Guests can keep 3 notebooks on this device. Sign in to create more. Your notebooks will be moved to your account.'));
       else openPremium();
       return;
     }
     setShowCreate(true);
   };
 
-  const create = async (title: string, langs: { sourceLang: string; targetLang: string }) => {
+  const [picked, setPicked] = useState<string[] | null>(null); // null = tidak sedang memilih
+  const [askBulk, setAskBulk] = useState(false);
+  const bulkDelete = async () => {
+    const ids = (picked ?? []).filter((id) => filtered.some((n) => n.id === id));
+    setAskBulk(false); setPicked(null);
+    try { for (const id of ids) await nbs.remove(id); await loadCollections(); }
+    catch { toast(t('Something went wrong. Please try again.'), 'error'); }
+  };
+
+  /** Import zip/folder: otomatis dibuatkan folder bernama sama, lalu notebook-nya dimasukkan. */
+  const importToFolders = async (made: Notebook[], groups: (string | undefined)[]) => {
+    const names = [...new Set(groups.filter(Boolean))] as string[];
+    if (!names.length) return;
+    if (!isLoggedIn) { toast(t('Sign in to create folders.'), 'error'); return; }
+    let count = col.collections.length;
+    for (const name of names) {
+      if (count >= limits.folders) { toast(t('Folder limit reached.'), 'error'); openPremium(); return; }
+      try {
+        const folder = await col.createCollection(name.slice(0, 100));
+        if (!folder) continue;
+        count++;
+        for (const [i, nb] of made.entries()) if (groups[i] === name) await col.addToCollection(folder.id, nb.id);
+      } catch { toast(t('Could not create the folder.'), 'error'); }
+    }
+  };
+
+  const create = async (title: string, langs: { sourceLang: string; targetLang: string }, useTemplate: boolean) => {
     try {
       const nb = await nbs.create(title, langs);
+      if (useTemplate) await nbs.save(nb.id, { content: vocabTemplate(langs.sourceLang) });
       navigate(`/notes/${nb.id}/edit`);
     } catch (e) { console.error(e); toast(t('Could not create the notebook. Check your connection.'), 'error'); }
   };
@@ -99,7 +137,7 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
   };
 
   const togglePublicCol = async (id: string, isPublic: boolean) => {
-    try { await col.setPublic(id, isPublic); await nbs.refresh(); toast(isPublic ? t('Folder is now public') : t('Folder is now private')); }
+    try { await col.setPublic(id, isPublic); await nbs.refresh(); toast(isPublic ? t('Folder is shown on your profile') : t('Folder is hidden from your profile')); }
     catch { toast(t('Could not change visibility.'), 'error'); }
   };
 
@@ -170,6 +208,19 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
           </div>
         )}
 
+        {nbs.notebooks.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+            {picked === null ? <Button variant="ghost" className="h-8 text-xs" onClick={() => setPicked([])}>{t('Select')}</Button> : (
+              <>
+                <span className="mr-auto text-sm font-semibold">{t('{n} selected', { n: filtered.filter((x) => picked.includes(x.id)).length })}</span>
+                <Button variant="outline" className="h-9" onClick={() => setPicked(filtered.every((x) => picked.includes(x.id)) ? [] : filtered.map((x) => x.id))}>{t('Select all')}</Button>
+                <Button variant="outline" className="h-9 text-destructive" disabled={!filtered.some((x) => picked.includes(x.id))} onClick={() => setAskBulk(true)}>{t('Delete')}</Button>
+                <Button variant="ghost" className="h-9" onClick={() => setPicked(null)}>{t('Cancel')}</Button>
+              </>
+            )}
+          </div>
+        )}
+
         {nbs.loading ? <Loading label={t('Loading…')} /> : nbs.notebooks.length === 0 ? (
           <EmptyState title={t('No notebooks yet')} action={<Button className="h-11 px-6" onClick={startNew}>{t('Create notebook')}</Button>} />
         ) : isAll && filtered.length === 0 ? (
@@ -177,17 +228,26 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {shown.map((nb) => (
-                <NotebookCard key={nb.id} notebook={nb} isLoggedIn={isLoggedIn}
+              {(picked ? filtered : shown).map((nb) => (
+                <div key={nb.id} className="relative grid min-w-0">
+                <NotebookCard notebook={nb} isLoggedIn={isLoggedIn}
                   onOpen={(id) => navigate(`/notes/${id}`)} onQuiz={(id) => navigate(`/quiz/${id}`)} onEdit={(id) => navigate(`/notes/${id}/edit`)}
                   onDelete={(id) => setDel({ type: 'notebook', id, name: nbs.get(id)?.title || t('this notebook') })}
                   onShare={(id) => setShareNb(nbs.get(id))} onTogglePublic={togglePublicNb} onAddToCollection={(id) => setAddTo(nbs.get(id))} />
+                  {picked && (
+                    <button type="button" aria-pressed={picked.includes(nb.id)} aria-label={nb.title}
+                      className={`absolute inset-0 z-20 rounded-2xl border-2 ${picked.includes(nb.id) ? 'border-primary bg-primary/10' : 'border-transparent'}`}
+                      onClick={() => setPicked((p) => (p!.includes(nb.id) ? p!.filter((x) => x !== nb.id) : [...p!, nb.id]))}>
+                      <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-sm font-bold text-primary">{picked.includes(nb.id) ? '✓' : ''}</span>
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
-            {!isAll && nbs.notebooks.length > PREVIEW_COUNT && (
+            {!picked && !isAll && nbs.notebooks.length > PREVIEW_COUNT && (
               <div className="mt-5 flex justify-center"><Button variant="outline" className="h-10 px-6" onClick={() => navigate('/notebooks')}>{t('View all {n} notebooks', { n: nbs.notebooks.length })}</Button></div>
             )}
-            {isAll && filtered.length > visible && (
+            {!picked && isAll && filtered.length > visible && (
               <div className="mt-5 flex flex-col items-center gap-2">
                 <p className="text-xs text-muted-foreground">{t('Showing {a} of {b}', { a: visible, b: filtered.length })}</p>
                 <Button variant="outline" className="h-10 px-6" onClick={() => setVisible((v) => v + PAGE_SIZE)}>{t('Load more')}</Button>
@@ -222,6 +282,7 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
             onReadNotebook={(id) => navigate(`/notes/${id}`)}
             onShareCollection={(id) => setShareCol(col.collections.find((c) => c.id === id) ?? null)}
             onTogglePublicCollection={togglePublicCol}
+            onAddMany={async (c, ids) => { try { for (const id of ids) await col.addToCollection(c, id); toast(t('Added to folder')); } catch { toast(t('Could not add to folder.'), 'error'); } }}
             onRemoveNotebook={(c, n) => col.removeFromCollection(c, n).catch(() => toast(t('Could not remove from folder.'), 'error'))}
           />
           {!col.loading && col.collections.length === 0 && !showNewCol && <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">{t('No folders yet.')}</p>}
@@ -246,7 +307,7 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
       )}
 
       <CreateNotebookModal isOpen={showCreate} onClose={() => setShowCreate(false)} onCreate={create} />
-      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} onImport={async (items, skipped) => { await nbs.importMany(items); toast(t('{n} notebooks imported', { n: items.length })); if (skipped) toast(t('{n} notebooks were skipped because they exceed the block limit.', { n: skipped }), 'error'); }} />
+      <ImportModal isOpen={showImport} onClose={() => setShowImport(false)} onImport={async (items, skipped, groups) => { const made = await nbs.importMany(items); await importToFolders(made, groups); toast(t('{n} notebooks imported', { n: items.length })); if (skipped) toast(t('{n} notebooks were skipped because they exceed the block limit.', { n: skipped }), 'error'); }} />
 
       {shareNb && (
         <ShareModal isOpen title={t('Share notebook')} shareUrl={shareNb.share_id ? `${origin}/s/${shareNb.share_id}` : ''} isPublished={!!shareNb.is_published}
@@ -255,7 +316,7 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
           onClose={() => setShareNb(null)} />
       )}
       {shareCol && (
-        <ShareModal isOpen title={t('Share folder')} shareUrl={shareCol.share_id ? `${origin}/folder/${shareCol.share_id}` : ''} isPublished={!!shareCol.is_published}
+        <ShareModal isOpen title={t('Share folder')} shareUrl={shareCol.share_id ? `${origin}/folder/${shareCol.share_id}` : ''} isPublished={!!shareCol.is_published && !!shareCol.share_id}
           onPublish={async () => { const id = await publishCollection(shareCol.id); setShareCol({ ...shareCol, is_published: true, share_id: id }); loadCollections(); }}
           onUnpublish={async () => { await unpublishCollection(shareCol.id); setShareCol({ ...shareCol, is_published: false, share_id: null }); loadCollections(); }}
           onClose={() => setShareCol(null)} />
@@ -265,6 +326,8 @@ export default function NotesPage({ mode = 'home' }: { mode?: 'home' | 'all' }) 
         onToggle={(c, add) => addTo && (add ? col.addToCollection(c, addTo.id) : col.removeFromCollection(c, addTo.id)).catch(() => toast(t('Could not update folder.'), 'error'))}
         onCreate={async (name) => { const c = await col.createCollection(name); if (c && addTo) await col.addToCollection(c.id, addTo.id); }}
         onClose={() => setAddTo(null)} />
+      <ConfirmModal isOpen={askBulk} onClose={() => setAskBulk(false)} onConfirm={bulkDelete}
+        title={t('Delete selected notebooks?')} description={t('{n} selected', { n: filtered.filter((x) => picked?.includes(x.id)).length })} />
       <ConfirmModal isOpen={!!del} onClose={() => setDel(null)} onConfirm={confirmDelete}
         title={del?.type === 'notebook' ? t('Delete notebook?') : t('Delete folder?')}
         description={del ? (del.type === 'collection' ? t('“{name}” will be deleted. Notebooks inside are not deleted.', { name: del.name }) : t('“{name}” will be deleted. This cannot be undone.', { name: del.name })) : ''} />

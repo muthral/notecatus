@@ -34,7 +34,7 @@ export const notebookRepository = {
   },
 
   async getPublicNotebook(id: string): Promise<Notebook | null> {
-    const { data, error } = await supabase.from('notebooks').select('*').eq('id', id).eq('is_public', true).maybeSingle();
+    const { data, error } = await supabase.from('notebooks').select('*').eq('id', id).maybeSingle(); // akses diatur RLS
     return error ? null : data;
   },
 

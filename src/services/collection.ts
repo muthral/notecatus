@@ -1,3 +1,4 @@
+import { notebookRepository } from './notebookRepository';
 // src/services/collection.ts
 import { supabase } from '@/lib/supabase';
 import type { Collection } from '@/types';
@@ -89,25 +90,9 @@ export async function fetchNotebookIdsByCollections(collectionIds: string[]): Pr
 
 /** Jadikan folder publik/privat dan sinkronkan status publik notebook di dalamnya. */
 export async function setCollectionPublic(collectionId: string, isPublic: boolean, userId: string): Promise<void> {
+  // Hanya mengatur tampil di profil. Link share dan notebook di dalamnya tidak ikut diubah.
+  void userId;
   await togglePublicCollection(collectionId, isPublic);
-  const ids = await fetchNotebookIdsByCollection(collectionId);
-  if (!ids.length) return;
-
-  if (isPublic) {
-    await supabase.from('notebooks').update({ is_public: true, public_source: 'collection' }).in('id', ids).eq('user_id', userId);
-    return;
-  }
-  // Notebook yang masih ada di folder publik lain tetap publik.
-  const { data: others } = await supabase.from('collection_notebooks').select('notebook_id, collection_id').in('notebook_id', ids).neq('collection_id', collectionId);
-  const otherCollectionIds = [...new Set((others ?? []).map((r: any) => r.collection_id))];
-  let publicOthers = new Set<string>();
-  if (otherCollectionIds.length) {
-    const { data: pub } = await supabase.from('collections').select('id').in('id', otherCollectionIds).eq('is_published', true);
-    publicOthers = new Set((pub ?? []).map((c: any) => c.id));
-  }
-  const stillPublic = new Set((others ?? []).filter((r: any) => publicOthers.has(r.collection_id)).map((r: any) => r.notebook_id));
-  const toPrivate = ids.filter((id) => !stillPublic.has(id));
-  if (toPrivate.length) await supabase.from('notebooks').update({ is_public: false, public_source: 'individual' }).in('id', toPrivate).eq('user_id', userId);
 }
 
 export async function fetchNotebookIdsByCollection(collectionId: string): Promise<string[]> {
@@ -140,7 +125,7 @@ export async function unpublishCollection(collectionId: string): Promise<void> {
 export async function togglePublicCollection(collectionId: string, isPublic: boolean): Promise<Collection> {
   const { data, error } = await supabase
     .from('collections')
-    .update({ is_published: isPublic })
+    .update({ show_on_profile: isPublic })
     .eq('id', collectionId)
     .select()
     .single();
@@ -182,4 +167,22 @@ export async function getCollectionByShareId(shareId: string): Promise<{ collect
     collection,
     notebooks: notebooks || [],
   };
+}
+/** Salin folder beserta isinya ke akun pengguna (dipakai halaman link dan halaman profil). */
+export async function saveFolderCopy(userId: string, name: string, notebooks: Notebook[]) {
+  const { data: col, error } = await supabase.from('collections').insert({ user_id: userId, name: `${name.slice(0, 48)} (copy)` }).select().single();
+  if (error || !col) throw error;
+  const ids: string[] = [];
+  for (const nb of notebooks) {
+    const n = await notebookRepository.createWithContent(userId, {
+      title: nb.title, mode: nb.mode, content: nb.content,
+      sourceLang: nb.sourceLang || 'en-US', targetLang: nb.targetLang || 'id-ID', globalLang: nb.globalLang || 'en-US',
+      origin_user_id: nb.origin_user_id ?? nb.user_id, origin_notebook_id: nb.origin_notebook_id ?? nb.id,
+    });
+    ids.push(n.id);
+  }
+  if (ids.length) {
+    const { error: linkError } = await supabase.from('collection_notebooks').insert(ids.map((id) => ({ collection_id: col.id, notebook_id: id })));
+    if (linkError) throw linkError; // jangan diam-diam gagal: folder tanpa isi dianggap gagal
+  }
 }

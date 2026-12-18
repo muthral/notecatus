@@ -8,7 +8,7 @@ import { useT } from '@/i18n';
 
 interface Props {
   isOpen: boolean; onClose: () => void;
-  onCreate: (title: string, langs: { sourceLang: string; targetLang: string }) => void;
+  onCreate: (title: string, langs: { sourceLang: string; targetLang: string }, useTemplate: boolean) => void;
 }
 
 export default function CreateNotebookModal({ isOpen, onClose, onCreate }: Props) {
@@ -16,9 +16,10 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate }: Props
   const [title, setTitle] = useState('');
   const [sourceLang, setSourceLang] = useState('en-US');
   const [targetLang, setTargetLang] = useState('id-ID');
-  useEffect(() => { if (isOpen) setTitle(''); }, [isOpen]);
+  const [useTemplate, setUseTemplate] = useState(false);
+  useEffect(() => { if (isOpen) { setTitle(''); setUseTemplate(false); } }, [isOpen]);
 
-  const submit = () => { onCreate(title.trim() || t('Untitled notebook'), { sourceLang, targetLang }); onClose(); };
+  const submit = () => { onCreate(title.trim() || t('Untitled notebook'), { sourceLang, targetLang }, useTemplate); onClose(); };
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
@@ -32,6 +33,9 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate }: Props
           <div className="space-y-1.5"><Label>{t('Language')}</Label><LangSelect label={t('Language')} value={sourceLang} onChange={setSourceLang} className="h-11 w-full" /></div>
           <div className="space-y-1.5"><Label>{t('Translate to')}</Label><LangSelect label={t('Translate to')} value={targetLang} onChange={setTargetLang} className="h-11 w-full" /></div>
         </div>
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={useTemplate} onChange={(e) => setUseTemplate(e.target.checked)} /> {t('Use vocabulary template')}
+        </label>
         <Button className="h-11 w-full" onClick={submit}>{t('Create')}</Button>
       </DialogContent>
     </Dialog>

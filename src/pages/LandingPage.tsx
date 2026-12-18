@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, Lock, Volume2, X, Settings2, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,18 +62,37 @@ function TimerIllustration({ t }: { t: ReturnType<typeof useT> }) {
   );
 }
 
-function TranslateIllustration({ t }: { t: ReturnType<typeof useT> }) {
-  const rows: [string, string][] = [['Haus', t('house')], ['Buch', t('book')], ['Wasser', t('water')], ['Freund', t('friend')]];
+function TestIllustration({ t }: { t: ReturnType<typeof useT> }) {
+  const blank = (n: number) => (
+    <span className="mx-1 inline-flex h-[26px] w-20 items-center justify-between rounded-md border bg-card px-2 align-middle text-xs text-muted-foreground">{n}<Volume2 className="h-3 w-3" /></span>
+  );
   return (
-    <div className="w-full max-w-sm rounded-2xl border bg-card/95 p-5 shadow-soft">
-      <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold tracking-widest text-muted-foreground"><span className="rounded-md border px-2 py-1">{t('Add translations').toUpperCase()}</span></div>
-      <div className="paper rounded-xl border px-4">
-        {rows.map(([a, b], i) => (
-          <div key={a} className="flex h-8 items-center">
-            <Block>{a}</Block><Block kind="translation">{b}{i === 1 && <span className="ml-0.5 h-3.5 w-px animate-pulse bg-foreground" />}</Block>
-          </div>
-        ))}
+    <div className="w-full rounded-2xl border bg-card/95 p-4 shadow-soft">
+      <p className="text-sm font-semibold">{t('Fill in the missing words')}</p>
+      <div className="paper mt-3 rounded-xl border px-3 text-sm leading-8">
+        <p>Das {blank(1)} ist groß.</p>
+        <p>Ich trinke {blank(2)}.</p>
+        <p>Er ist mein <span className="mx-1 rounded-md border border-success bg-success/15 px-2 py-0.5 font-semibold">Freund</span></p>
       </div>
+      <div className="mt-3 rounded-lg bg-primary py-2 text-center text-sm font-semibold text-primary-foreground">{t('Check answers')}</div>
+    </div>
+  );
+}
+
+/* Kotak 1:1: isi digambar 300x300 lalu diskalakan, jadi proporsinya tetap di semua layar. */
+function Square({ color, children }: { color: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.35);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => setScale(e.contentRect.width / 300));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={ref} aria-hidden className="relative aspect-square w-full overflow-hidden rounded-xl sm:rounded-2xl" style={{ background: color }}>
+      <div className="absolute left-0 top-0 flex h-[300px] w-[300px] origin-top-left items-center justify-center p-4" style={{ transform: `scale(${scale})` }}>{children}</div>
     </div>
   );
 }
@@ -96,9 +116,9 @@ export default function LandingPage() {
   const demo: [string, string][] = [['Haus', t('house')], ['Buch', t('book')], ['Wasser', t('water')], ['Freund', t('friend')]];
 
   const features = [
-    { key: 'scan', title: t('Scan book pages'), text: t('Take a photo or pick one from your gallery. The words are detected for you. Swipe right on the ones you want to keep.'), art: <ScanIllustration t={t} />, pos: '20% 30%' },
-    { key: 'timer', title: t('Audio with a timer'), text: t('Play your words on repeat and set it to stop after 2 to 45 minutes. Speed and pause between words are adjustable.'), art: <TimerIllustration t={t} />, pos: '70% 60%' },
-    { key: 'translate', title: t('Automatic translation'), text: t('Add translations to every word in one click. Each translation stays editable, and existing ones are never overwritten.'), art: <TranslateIllustration t={t} />, pos: '40% 80%' },
+    { name: t('Scan'), text: t('Snap a page and pick the words you want.'), art: <ScanIllustration t={t} /> },
+    { name: t('Listen'), text: t('Play your words on repeat, with a stop timer.'), art: <TimerIllustration t={t} /> },
+    { name: t('Test'), text: t('Fill in the blanks to check your memory.'), art: <TestIllustration t={t} /> },
   ];
 
   return (
@@ -148,16 +168,17 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="border-y bg-card/60" aria-label={t('Features')}>
-        <div className="mx-auto w-full max-w-6xl space-y-16 px-5 py-16 md:space-y-24 md:px-10 md:py-24">
+      <section className="mx-auto w-full max-w-3xl px-5" aria-label={t('Features')}>
+        <h2 className="mb-8 text-center font-heading text-3xl md:text-4xl">{t('Three easy ways to remember words')}</h2>
+        <div className="grid gap-8 sm:grid-cols-3 sm:gap-5">
           {features.map((f, i) => (
-            <article key={f.key} className="grid items-center gap-8 md:grid-cols-2 md:gap-14">
-              <div className={cn(i % 2 === 1 && 'md:order-2')}>
-                <h2 className="font-heading text-3xl md:text-4xl">{f.title}</h2>
-                <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground">{f.text}</p>
-              </div>
-              <div className="art flex min-h-[260px] items-center justify-center rounded-3xl p-5 sm:p-8" style={{ backgroundPosition: f.pos }} aria-hidden>{f.art}</div>
-            </article>
+            <figure key={f.name} className="mx-auto w-full max-w-[300px] min-w-0 text-center">
+              <Square color={`var(--tile-${i + 1})`}>{f.art}</Square>
+              <figcaption className="mt-3">
+                <span className="block font-semibold">{f.name}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{f.text}</span>
+              </figcaption>
+            </figure>
           ))}
         </div>
       </section>
@@ -172,6 +193,10 @@ export default function LandingPage() {
           </ul>
         </div>
       </section>
+
+      <div className="flex justify-center px-5 pb-16">
+        <Button className="h-12 gap-2 px-7 text-sm font-semibold" onClick={() => navigate('/notes')}>{t('Get started')} <ArrowRight className="h-4 w-4" /></Button>
+      </div>
 
       <footer className="border-t py-8 text-center text-xs text-muted-foreground">
         <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 px-4"><a href="/privacy" className="hover:text-foreground">{t('Privacy')}</a><a href="/terms" className="hover:text-foreground">{t('Terms')}</a><Link to="/delete-account" className="hover:text-foreground">{t('Delete account')}</Link><a href="https://instagram.com/notecatus" target="_blank" rel="noreferrer" className="hover:text-foreground">Instagram</a></div>

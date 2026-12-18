@@ -13,7 +13,8 @@ import { Loading, EmptyState } from '@/components/brand/Illustrations';
 import { useT } from '@/i18n';
 
 type Seg =
-  | { k: 'text'; text: string; bold?: boolean; italic?: boolean }
+  | { k: 'text'; text: string; bold?: boolean; italic?: boolean; underline?: boolean; hl?: string }
+  | { k: 'br' }
   | { k: 'blank'; i: number; answer: string; lang: string }
   | { k: 'clue'; text: string; lang: string };
 
@@ -23,12 +24,21 @@ const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' '
 function buildLines(content: any): { lines: Seg[][]; answers: { answer: string; lang: string }[] } {
   const lines: Seg[][] = [];
   const answers: { answer: string; lang: string }[] = [];
-  (content?.content ?? []).forEach((para: any) => {
-    const segs: Seg[] = [];
+  // Ratakan list (bullet/nomor) menjadi baris biasa dengan awalan.
+  const paras: { para: any; prefix: string }[] = [];
+  const walk = (node: any, prefix = '') => {
+    if (node.type === 'paragraph' || node.type === 'heading') paras.push({ para: node, prefix });
+    else (node.content ?? []).forEach((c: any, i: number) => walk(c, node.type === 'bulletList' ? '• ' : node.type === 'orderedList' ? `${(node.attrs?.start ?? 1) + i}. ` : prefix));
+  };
+  if (content) walk(content);
+  paras.forEach(({ para, prefix }) => {
+    const segs: Seg[] = prefix ? [{ k: 'text', text: prefix }] : [];
     (para.content ?? []).forEach((n: any) => {
       if (n.type === 'text') {
         const marks = (n.marks ?? []).map((m: any) => m.type);
-        segs.push({ k: 'text', text: n.text, bold: marks.includes('bold'), italic: marks.includes('italic') });
+        segs.push({ k: 'text', text: n.text, bold: marks.includes('bold'), italic: marks.includes('italic'), underline: marks.includes('underline'), hl: n.marks?.find((m: any) => m.type === 'highlight')?.attrs?.color });
+      } else if (n.type === 'hardBreak') {
+        segs.push({ k: 'br' });
       } else if (n.type === 'audioBlock') {
         const word = (n.attrs?.word || '').trim();
         if (!word) return;
@@ -86,7 +96,7 @@ export default function QuizPage() {
 
     if (total >= MIN_QUIZ_QUESTIONS && user && !practice && !awarded.current) {
       awarded.current = true;
-      const points = isQuest ? pct * 5 : pct;
+      const points = isQuest ? pct * 3 : pct;
       setEarned(points);
       setSaving(true);
       const ok = await recordQuizResult({ userId: user.id, notebookId: nb.id, points, isQuest });
@@ -104,7 +114,7 @@ export default function QuizPage() {
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="icon-lg" aria-label={t('Back')} onClick={() => navigate(isQuest ? '/quest' : `/notes/${nb.id}`)}><ArrowLeft className="h-5 w-5" /></Button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">{isQuest ? t('QUEST · POINTS ×5') : practice ? t('QUIZ · PRACTICE') : t('QUIZ')}</p>
+          <p className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">{isQuest ? t('QUEST · POINTS ×3') : practice ? t('QUIZ · PRACTICE') : t('QUIZ')}</p>
           <h1 className="truncate font-heading text-2xl">{nb.title}</h1>
         </div>
       </div>
@@ -123,7 +133,7 @@ export default function QuizPage() {
           <p className="text-[10px] tracking-[0.2em] opacity-70">{t('RESULT')}</p>
           <h2 className="mt-2 font-heading text-4xl">{percent}%</h2>
           <p className="mt-1 text-sm opacity-80">{t('{a} of {b} correct', { a: correctCount, b: total })}</p>
-          {eligibleForPoints && <p className="mt-4 inline-block rounded-full bg-background/15 px-4 py-1.5 text-sm font-semibold">+{earned} {t('points')}{isQuest && ' (×5)'}{saving && ` · ${t('Saving…')}`}</p>}
+          {eligibleForPoints && <p className="mt-4 inline-block rounded-full bg-background/15 px-4 py-1.5 text-sm font-semibold">+{earned} {t('points')}{isQuest && ' (×3)'}{saving && ` · ${t('Saving…')}`}</p>}
           {!user && <p className="mt-4 text-sm opacity-90">{t('Want to earn points and join the league?')} <button className="font-semibold underline" onClick={() => openAuth(t('Sign in to earn points from quizzes.'))}>{t('Sign in')}</button></p>}
           {user && total < MIN_QUIZ_QUESTIONS && <p className="mt-4 text-sm opacity-80">{t('Points require at least {n} questions in one notebook.', { n: MIN_QUIZ_QUESTIONS })}</p>}
           {user && practice && <p className="mt-4 text-sm opacity-80">{t('Retries are practice and do not earn points.')}</p>}
@@ -137,9 +147,10 @@ export default function QuizPage() {
 
       <div className="paper rounded-2xl border px-4 py-1 shadow-soft sm:px-6">
         {lines.map((segs, li) => (
-          <p key={li} className="min-h-[32px] break-words text-[15px] leading-8">
+          <p key={li} className="min-h-[32px] whitespace-pre-wrap break-words text-[15px] leading-8">
             {segs.map((s, si) => {
-              if (s.k === 'text') return <span key={si} className={cn(s.bold && 'font-bold', s.italic && 'italic')}>{s.text}</span>;
+              if (s.k === 'br') return <br key={si} />;
+              if (s.k === 'text') return <span key={si} className={cn(s.bold && 'font-bold', s.italic && 'italic', s.underline && 'underline', s.hl && `hl-${s.hl}`)}>{s.text}</span>;
               if (s.k === 'clue') return <span key={si} className="mx-0.5 rounded-md border bg-tint2 px-2 py-0.5 text-sm font-medium">{s.text}</span>;
               const ok = submitted && norm(s.answer) === norm(val(s.i));
               const bad = submitted && !ok;

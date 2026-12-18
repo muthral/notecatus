@@ -82,6 +82,7 @@ export interface Collection {
   name: string;
   share_id?: string | null;
   is_published?: boolean;
+  show_on_profile?: boolean;
   created_at: string;
   notebook_count?: number;
 }

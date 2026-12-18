@@ -9,6 +9,12 @@ export const AVATARS: AvatarOption[] = [
   { id: 'deep-sea', name: 'Deep sea', url: '/avatars/deep-sea.webp' },
   { id: 'amber-tea', name: 'Amber tea', url: '/avatars/amber-tea.webp' },
   { id: 'rose-gold', name: 'Rose gold', url: '/avatars/rose-gold.webp' },
+  { id: 'indigo-dye', name: 'Indigo dye', url: '/avatars/indigo-dye.webp' },
+  { id: 'peach-silk', name: 'Peach silk', url: '/avatars/peach-silk.webp' },
+  { id: 'madder-dusk', name: 'Madder dusk', url: '/avatars/madder-dusk.webp' },
+  { id: 'golden-hour', name: 'Golden hour', url: '/avatars/golden-hour.webp' },
+  { id: 'ink-sky', name: 'Ink sky', url: '/avatars/ink-sky.webp' },
+  { id: 'deep-sea-ii', name: 'Deep sea II', url: '/avatars/deep-sea-ii.webp' },
 ];
 
 /** Avatar default deterministik (dari id) bila pengguna belum memilih. */

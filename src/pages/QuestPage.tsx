@@ -77,7 +77,7 @@ export default function QuestPage() {
   if (!user) {
     return (
       <EmptyState title={t('Quests require an account')} action={<Button className="h-11 px-6" onClick={() => openAuth(t('Sign in to play quests and keep your streak.'))}>{t('Sign in')}</Button>}>
-        {t('A quest is a random quiz from your folders with points ×5.')}
+        {t('A quest is a random quiz from your folders with points ×3.')}
       </EmptyState>
     );
   }
@@ -89,11 +89,11 @@ export default function QuestPage() {
     <div className="mx-auto max-w-3xl space-y-9">
       <section>
         <h1 className="mb-1 font-heading text-4xl tracking-tight">{t('Quests')}</h1>
-        <p className="text-sm text-muted-foreground">{t('A random quiz from your selected folders. Points ×5.')}</p>
+        <p className="text-sm text-muted-foreground">{t('A random quiz from your selected folders. Points ×3.')}</p>
       </section>
 
       <div className="grid grid-cols-3 gap-3">
-        {[[String(today.count), t('Today'), 'bg-tint1'], [String(stats?.streak_days ?? 0), t('Day streak'), 'bg-tint2'], ['×5', t('Points multiplier'), 'bg-tint3']].map(([v, l, tint]) => (
+        {[[String(today.count), t('Today'), 'bg-tint1'], [String(stats?.streak_days ?? 0), t('Day streak'), 'bg-tint2'], ['×3', t('Points multiplier'), 'bg-tint3']].map(([v, l, tint]) => (
           <div key={l} className={`rounded-2xl p-5 ${tint}`}><p className="mb-1 font-heading text-3xl">{v}</p><p className="text-xs text-muted-foreground">{l}</p></div>
         ))}
       </div>

@@ -5,6 +5,8 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { AudioBlock } from './AudioBlock';
 import Toolbar from './Toolbar';
+import FormatBar from './FormatBar';
+import { Highlight } from './Highlight';
 import { useT } from '@/i18n';
 
 interface Props {
@@ -30,6 +32,7 @@ export default function NotebookEditor({
   const editor = useEditor({
     extensions: [
       StarterKit,
+      Highlight,
       Placeholder.configure({ placeholder: t('Start typing…') }),
       // eslint-disable-next-line react-hooks/refs
       AudioBlock.configure({ getTargetLang: () => targetRef.current }),
@@ -48,6 +51,7 @@ export default function NotebookEditor({
         <Toolbar editor={editor} sourceLang={sourceLang} targetLang={targetLang}
           onSourceLangChange={onSourceLangChange ?? (() => {})} onTargetLangChange={onTargetLangChange ?? (() => {})} onSwapLangs={onSwapLangs ?? (() => {})} />
       )}
+      {editable && editor && <FormatBar editor={editor} lang={sourceLang} />}
       <div className="paper overflow-y-auto px-4 sm:px-6" style={{ maxHeight }}>
         <EditorContent editor={editor} />
       </div>

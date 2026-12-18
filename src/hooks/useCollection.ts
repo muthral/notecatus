@@ -61,7 +61,7 @@ export function useCollection(userId: string | undefined) {
   const setPublic = useCallback(async (id: string, isPublic: boolean) => {
     if (!userId) return;
     await svc.setCollectionPublic(id, isPublic, userId);
-    setCollections((p) => p.map((c) => (c.id === id ? { ...c, is_published: isPublic } : c)));
+    setCollections((p) => p.map((c) => (c.id === id ? { ...c, show_on_profile: isPublic } : c)));
   }, [userId]);
 
   return { collections, collectionNotebooks, loading, loadCollections, createCollection, renameCollection, removeCollection, addToCollection, removeFromCollection, setPublic };

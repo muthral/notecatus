@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EllipsisVertical, Pencil, Share2, Trash2, Globe, HelpCircle, FolderPlus, ArrowUpRight } from 'lucide-react';
+import { EllipsisVertical, Pencil, Share2, Trash2, SquarePlus, HelpCircle, FolderPlus, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { parseAudioBlocks, countQuestions } from '@/utils/parseAudioBlocks';
 import { languageName } from '@/components/editor/LangSelect';
@@ -66,7 +66,7 @@ export default function NotebookCard({ notebook, isLoggedIn, onOpen, onQuiz, onE
               <button className={item} role="menuitem" disabled={questions === 0} onClick={() => { setMenu(false); onQuiz(notebook.id); }}><HelpCircle className="h-4 w-4" /> {tr('Start quiz')}</button>
               {isLoggedIn && <button className={item} role="menuitem" onClick={() => { setMenu(false); onAddToCollection(notebook.id); }}><FolderPlus className="h-4 w-4" /> {tr('Add to folder')}</button>}
               {isLoggedIn && <button className={item} role="menuitem" onClick={() => { setMenu(false); onShare(notebook.id); }}><Share2 className="h-4 w-4" /> {tr('Share link')}</button>}
-              {isLoggedIn && <button className={cn(item, notebook.is_public && 'text-success')} role="menuitem" onClick={() => { setMenu(false); onTogglePublic(notebook.id, !notebook.is_public); }}><Globe className="h-4 w-4" /> {notebook.is_public ? tr('Make private') : tr('Make public')}</button>}
+              {isLoggedIn && <button className={cn(item, notebook.is_public && 'text-success')} role="menuitem" onClick={() => { setMenu(false); onTogglePublic(notebook.id, !notebook.is_public); }}><SquarePlus className="h-4 w-4" /> {notebook.is_public ? tr('Hide from profile') : tr('Show on profile')}</button>}
               <button className={cn(item, 'mt-1 border-t text-destructive')} role="menuitem" onClick={() => { setMenu(false); onDelete(notebook.id); }}><Trash2 className="h-4 w-4" /> {tr('Delete')}</button>
             </div>
           )}

@@ -7,6 +7,11 @@
 
 /* ───────── Tema 1: Terang (hangat netral + hijau teduh) ───────── */
 :root {
+  --tile-1: #DDE7DB;
+  --tile-2: #F5E7C1;
+  --tile-3: #DAE6F0;
+  --logo-bg: #30483B;
+  --logo-fg: #F7F5EF;
   --vk-font-body: "Geist Variable", system-ui, sans-serif;
   --vk-font-heading: "Fraunces Variable", Georgia, serif;
   --brand: #30483B;
@@ -50,6 +55,11 @@
 
 /* ───────── Tema 2: Gelap (arang netral) ───────── */
 .dark {
+  --tile-1: #1F2C24;
+  --tile-2: #2E2819;
+  --tile-3: #1B2533;
+  --logo-bg: #F1F5F1;
+  --logo-fg: #30483B;
   --brand: #3C5D4B;
   --brand-foreground: #F1F5F1;
   --background: #121214;
@@ -87,6 +97,11 @@
 
 /* ───────── Tema 3: Pink (rose, peach, lilac) ───────── */
 .pink {
+  --tile-1: #F9DDE1;
+  --tile-2: #FCE8D9;
+  --tile-3: #EBE2F4;
+  --logo-bg: #DB8A94;
+  --logo-fg: #FFFFFF;
   --background: #FBF4F3;
   --foreground: #5A3E43;
   --card: #FFFBFA;
@@ -230,3 +245,16 @@ input[type="range"] { accent-color: var(--primary); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Stabilo dan list di editor */
+.hl-1 { background: #fff1a8; color: inherit; }
+.hl-2 { background: #cdebc5; color: inherit; }
+.hl-3 { background: #cfe3fa; color: inherit; }
+.dark .hl-1 { background: #5a4e14; }
+.dark .hl-2 { background: #234a2c; }
+.dark .hl-3 { background: #1f3a5c; }
+.pink .hl-1 { background: #ffd3dc; }
+.pink .hl-2 { background: #ffe2c4; }
+.pink .hl-3 { background: #e6d9fb; }
+.ProseMirror ul { list-style: disc; padding-left: 1.5rem; }
+.ProseMirror ol { list-style: decimal; padding-left: 1.5rem; }

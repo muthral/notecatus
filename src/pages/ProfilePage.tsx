@@ -1,3 +1,4 @@
+import { saveFolderCopy } from '@/services/collection';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronDown, ChevronRight, Flag, Folder, Globe, Pencil, X } from 'lucide-react';
@@ -78,7 +79,7 @@ export default function ProfilePage({ username }: { username?: string }) {
         supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', id),
         supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', id),
         !isOwn && user ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', id).maybeSingle() : Promise.resolve({ data: null }),
-        supabase.from('collections').select('*').eq('user_id', id).eq('is_published', true).order('created_at', { ascending: false }),
+        supabase.from('collections').select('*').eq('user_id', id).eq('show_on_profile', true).order('created_at', { ascending: false }),
         supabase.from('notebooks').select('*').eq('user_id', id).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
       ]);
       setStats((st.data as Stats) ?? null);
@@ -92,7 +93,7 @@ export default function ProfilePage({ username }: { username?: string }) {
       if (colIds.length) {
         const { data: links } = await supabase.from('collection_notebooks').select('collection_id, notebook_id').in('collection_id', colIds);
         const ids = [...new Set((links ?? []).map((l: any) => l.notebook_id))];
-        const { data: items } = ids.length ? await supabase.from('notebooks').select('*').in('id', ids).eq('is_public', true) : { data: [] as Notebook[] };
+        const { data: items } = ids.length ? await supabase.from('notebooks').select('*').in('id', ids) : { data: [] as Notebook[] };
         colIds.forEach((c: string) => { map[c] = []; });
         (links ?? []).forEach((l: any) => { const nb = (items ?? []).find((n: any) => n.id === l.notebook_id); if (nb) map[l.collection_id].push(nb as Notebook); });
       }
@@ -171,7 +172,7 @@ export default function ProfilePage({ username }: { username?: string }) {
             <div className="flex items-center gap-1"><Input value={nameDraft} autoFocus maxLength={60} className="h-10 max-w-xs" onChange={(e) => setNameDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && saveName()} />
               <Button size="icon" variant="ghost" onClick={saveName} disabled={saving} aria-label={t('Save')}><Check className="h-4 w-4" /></Button><Button size="icon" variant="ghost" onClick={() => setEditName(false)} aria-label={t('Cancel')}><X className="h-4 w-4" /></Button></div>
           ) : (
-            <div className="flex items-center gap-2"><h1 className="truncate font-heading text-3xl">{profile.display_name}</h1>
+            <div className="flex items-center gap-2"><h1 className="min-w-0 break-words font-heading text-3xl">{profile.display_name}</h1>
               {isOwn && <button className="text-muted-foreground hover:text-foreground" aria-label={t('Edit name')} onClick={() => { setNameDraft(profile.display_name); setEditName(true); }}><Pencil className="h-3.5 w-3.5" /></button>}</div>
           )}
           {editUser ? (
@@ -188,7 +189,7 @@ export default function ProfilePage({ username }: { username?: string }) {
           </div>
         </div>
         {!isOwn && (
-          <div className="flex items-center gap-1">
+          <div className="flex w-full items-center gap-1 sm:w-auto">
             <FollowButton targetUserId={profile.id} currentUserId={user?.id} initialIsFollowing={isFollowing} onFollowChange={(f) => { setIsFollowing(f); setFollowers((n) => n + (f ? 1 : -1)); }} />
             {user && <Button variant="ghost" size="icon-lg" aria-label={t('Report user')} onClick={() => setReport(true)}><Flag className="h-4 w-4" /></Button>}
           </div>
@@ -225,7 +226,7 @@ export default function ProfilePage({ username }: { username?: string }) {
               {expanded.has(c.id) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}<Folder className="h-4 w-4 text-primary" /><span className="flex-1 truncate font-medium">{c.name}</span><Globe className="h-3.5 w-3.5 text-success" />
               <span className="text-xs text-muted-foreground">{(folderNotebooks[c.id] ?? []).length}</span>
             </button>
-            {expanded.has(c.id) && <div className="space-y-2 border-t p-3">{(folderNotebooks[c.id] ?? []).map(nbRow)}{(folderNotebooks[c.id] ?? []).length === 0 && <p className="text-xs text-muted-foreground">{t('Empty.')}</p>}</div>}
+            {expanded.has(c.id) && <div className="space-y-2 border-t p-3">{!isOwn && (folderNotebooks[c.id] ?? []).length > 0 && <Button variant="outline" className="h-9 w-full gap-2 text-xs" onClick={async () => { if (!user) { openAuth(t('Sign in to save this folder to your account.')); return; } try { await saveFolderCopy(user.id, c.name, folderNotebooks[c.id]); toast(t('Folder saved to your account')); } catch { toast(t('Could not save the folder.'), 'error'); } }}>{t('Save folder to my account')}</Button>}{(folderNotebooks[c.id] ?? []).map(nbRow)}{(folderNotebooks[c.id] ?? []).length === 0 && <p className="text-xs text-muted-foreground">{t('Empty.')}</p>}</div>}
           </div>
         ))}
         {publicNotebooks.map(nbRow)}

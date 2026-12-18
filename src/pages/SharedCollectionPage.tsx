@@ -6,7 +6,7 @@ import { useNotebooks } from '@/contexts/NotebooksContext';
 import { usePremiumModal } from '@/contexts/PremiumContext';
 import { useToast } from '@/components/ui/toast';
 import { notebookRepository } from '@/services/notebookRepository';
-import { getCollectionByShareId } from '@/services/collection';
+import { getCollectionByShareId, saveFolderCopy } from '@/services/collection';
 import { getProfileByUserId } from '@/services/profile';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
 import { supabase } from '@/lib/supabase';
@@ -40,18 +40,7 @@ export default function SharedCollectionPage({ shareId, onBack }: Props) {
     if (!user.is_premium && mine.length + notebooks.length > 50) { openPremium(); return; }
     setSaving(true);
     try {
-      const { data: col, error } = await supabase.from('collections').insert({ user_id: user.id, name: `${(collection?.name || t('Folder')).slice(0, 48)} (${t('copy')})` }).select().single();
-      if (error || !col) throw error;
-      const created: string[] = [];
-      for (const nb of notebooks) {
-        const n = await notebookRepository.createWithContent(user.id, {
-          title: nb.title, mode: nb.mode, content: nb.content,
-          sourceLang: nb.sourceLang || 'en-US', targetLang: nb.targetLang || 'id-ID', globalLang: nb.globalLang || 'en-US',
-          origin_user_id: nb.origin_user_id ?? nb.user_id, origin_notebook_id: nb.origin_notebook_id ?? nb.id,
-        });
-        created.push(n.id);
-      }
-      if (created.length) await supabase.from('collection_notebooks').insert(created.map((id) => ({ collection_id: col.id, notebook_id: id })));
+      await saveFolderCopy(user.id, collection?.name || t('Folder'), notebooks);
       setSaved(true);
       toast(t('Folder saved to your account'));
     } catch (e) { console.error(e); toast(t('Could not save the folder.'), 'error'); }

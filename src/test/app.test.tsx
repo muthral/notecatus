@@ -93,7 +93,7 @@ describe('landing', () => {
 
   it('Get started → halaman Notebooks', async () => {
     renderAt('/');
-    fireEvent.click(await screen.findByRole('button', { name: /Get started/ }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /Get started/ }))[0]);
     expect(await screen.findByRole('heading', { name: 'Notebooks' })).toBeTruthy();
     expect(screen.getByText(/You are not signed in/)).toBeTruthy();
   });
@@ -116,7 +116,7 @@ describe('alur tamu', () => {
     expect(await screen.findByText(/Sign in to save this notebook to your account\. Your draft will be carried over\./)).toBeTruthy();
   });
 
-  it('tamu hanya boleh 1 notebook', async () => {
+  it('tamu hanya boleh 3 notebook', async () => {
     renderAt('/notes');
     await screen.findByText('No notebooks yet');
     fireEvent.click(screen.getAllByText('New notebook')[0]);
@@ -124,9 +124,21 @@ describe('alur tamu', () => {
     await screen.findByText(/Click a box to type/);
     cleanup();
     renderAt('/notes');
-    await screen.findByText(/0 words · Today/);
+    await screen.findAllByText(/0 words · Today/);
     fireEvent.click(screen.getAllByText('New notebook')[0]);
-    expect(await screen.findByText(/Guests can keep 1 notebook/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Create' }));
+    await screen.findByText(/Click a box to type/);
+    cleanup();
+    renderAt('/notes');
+    await screen.findAllByText(/0 words · Today/);
+    fireEvent.click(screen.getAllByText('New notebook')[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create' }));
+    await screen.findByText(/Click a box to type/);
+    cleanup();
+    renderAt('/notes');
+    await screen.findAllByText(/0 words · Today/);
+    fireEvent.click(screen.getAllByText('New notebook')[0]);
+    expect(await screen.findByText(/Guests can keep 3 notebooks/)).toBeTruthy();
   });
 
   it('pemutar audio di notebook: putar, lanjut, mengulang; pengaturan lewat ikon', async () => {

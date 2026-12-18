@@ -23,7 +23,7 @@ interface Value {
   save: (id: string, updates: Partial<Notebook>) => Promise<Notebook>;
   remove: (id: string) => Promise<void>;
   setPublic: (id: string, isPublic: boolean) => Promise<void>;
-  importMany: (items: NotebookDraft[]) => Promise<void>;
+  importMany: (items: NotebookDraft[]) => Promise<Notebook[]>;
   refresh: () => Promise<void>;
 }
 
@@ -62,8 +62,8 @@ export function NotebooksProvider({ children }: { children: React.ReactNode }) {
                 title: d.title, mode: d.mode, content: d.content,
                 sourceLang: d.sourceLang, targetLang: d.targetLang, globalLang: d.globalLang,
               });
+              localNotebookHelper.remove(d.id);
             }
-            localNotebookHelper.clear();
             if (!cancelled) toast(translate('Your draft has been saved to your account.'));
           } catch (e) {
             console.error('Migrasi draft gagal', e);
@@ -109,7 +109,8 @@ export function NotebooksProvider({ children }: { children: React.ReactNode }) {
   const importMany = useCallback(async (items: NotebookDraft[]) => {
     const created: Notebook[] = [];
     for (const it of items) created.push(await notebookRepository.createWithContent(userId, it));
-    setNotebooks((p) => [...created.reverse(), ...p]);
+    setNotebooks((p) => [...[...created].reverse(), ...p]);
+    return created;
   }, [userId]);
 
   const value = useMemo(() => ({ notebooks, loading, get, canCreate, create, save, remove, setPublic, importMany, refresh }),

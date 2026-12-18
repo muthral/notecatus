@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand font-serif text-xl font-semibold text-brand-foreground', className)} aria-hidden>
+    <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-(--logo-bg) font-serif text-xl font-semibold text-(--logo-fg)', className)} aria-hidden>
       n.
     </span>
   );

@@ -38,6 +38,7 @@ export default function Toolbar({ editor, sourceLang, targetLang, onSourceLangCh
   const t = useT();
   const toast = useToast();
   const [bulk, setBulk] = useState(false);
+  const [showLang, setShowLang] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   if (!editor) return null;
 
@@ -117,14 +118,17 @@ export default function Toolbar({ editor, sourceLang, targetLang, onSourceLangCh
       </Button>
       <Button variant="outline" className="h-9 gap-1.5" onMouseDown={keepFocus} onClick={swap} title={t('Swap each word with its translation')}><ArrowLeftRight className="h-4 w-4" /> {t('Swap')}</Button>
 
-      <div className="ml-auto flex flex-wrap items-center gap-3">
+      <Button variant="ghost" className="ml-auto h-9 text-xs text-muted-foreground" aria-expanded={showLang} onMouseDown={keepFocus} onClick={() => setShowLang((v) => !v)}>
+        {sourceLang.slice(0, 2).toUpperCase()} → {targetLang.slice(0, 2).toUpperCase()}
+      </Button>
+      {showLang && <div className="flex w-full flex-wrap items-center gap-3">
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{t('Word language')}
           <LangSelect label={t('Word language')} value={sourceLang} onChange={(l) => { onSourceLangChange(l); setLang(editor, l, 'vocabulary'); }} />
         </label>
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{t('Translation language')}
           <LangSelect label={t('Translation language')} value={targetLang} onChange={(l) => { onTargetLangChange(l); setLang(editor, l, 'translation'); }} />
         </label>
-      </div>
+      </div>}
       <BulkAddModal isOpen={bulk} onClose={() => setBulk(false)} onAdd={bulkAdd} />
     </div>
   );

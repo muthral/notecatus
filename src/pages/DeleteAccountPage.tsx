@@ -10,17 +10,16 @@ import { AlertCircle, CheckCircle, Trash2, ArrowLeft } from 'lucide-react';
 export default function DeleteAccountPage() {
   const { user } = useAuth();
   const [email, setEmail] = useState('');
-  const [reason, setReason] = useState('');
   const [step, setStep] = useState<'form' | 'confirm' | 'done'>('form');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleRequestDelete = async (e: React.FormEvent) => {
+  const handleRequestDelete = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     if (!user) {
-      setError('You must be logged in to request account deletion.');
+      setError('Sign in first to delete your account.');
       return;
     }
 
@@ -29,27 +28,7 @@ export default function DeleteAccountPage() {
       return;
     }
 
-    setLoading(true);
-
-    try {
-      const { error: insertError } = await supabase
-        .from('deletion_requests')
-        .insert({
-          user_id: user.id,
-          email: user.email,
-          reason: reason || 'Not specified',
-          status: 'pending',
-          requested_at: new Date().toISOString(),
-        });
-
-      if (insertError) throw insertError;
-
-      setStep('done');
-    } catch (err: any) {
-      setError(err.message || 'Failed to submit deletion request.');
-    } finally {
-      setLoading(false);
-    }
+    setStep('confirm');
   };
 
   const handleConfirmDelete = async () => {
@@ -61,21 +40,7 @@ export default function DeleteAccountPage() {
         user_id: user?.id,
       });
 
-      if (deleteError) {
-        if (deleteError.message.includes('function')) {
-          const { error: updateError } = await supabase
-            .from('deletion_requests')
-            .update({ status: 'processing' })
-            .eq('user_id', user?.id);
-
-          if (updateError) throw updateError;
-
-          await supabase.auth.signOut();
-          setStep('done');
-          return;
-        }
-        throw deleteError;
-      }
+      if (deleteError) throw deleteError;
 
       await supabase.auth.signOut();
       setStep('done');
@@ -86,13 +51,13 @@ export default function DeleteAccountPage() {
     }
   };
 
-  if (!user) {
+  if (!user && step !== 'done') {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
         <div className="max-w-md w-full bg-card rounded-lg border p-6 text-center space-y-4">
           <Trash2 className="h-12 w-12 text-muted-foreground mx-auto" />
           <h1 className="text-xl font-bold">Delete Account</h1>
-          <p className="text-muted-foreground">Please sign in to request account deletion.</p>
+          <p className="text-muted-foreground">Sign in to delete your account. If you cannot sign in, email notecatus@gmail.com from your account email.</p>
           <Button onClick={() => window.location.href = '/'}>Go to Home</Button>
         </div>
       </div>
@@ -104,14 +69,8 @@ export default function DeleteAccountPage() {
       <div className="flex min-h-[70vh] items-center justify-center">
         <div className="max-w-md w-full bg-card rounded-lg border p-6 text-center space-y-4">
           <CheckCircle className="h-12 w-12 text-success mx-auto" />
-          <h1 className="text-xl font-bold">Request Submitted</h1>
-          <p className="text-muted-foreground">
-            Your account deletion request has been received. We will process it within 7 days.
-            You will receive a confirmation email once your account is deleted.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            If you change your mind, please contact us at support@notecatus.com
-          </p>
+          <h1 className="text-xl font-bold">Account deleted</h1>
+          <p className="text-muted-foreground">Your notecatus account and its cloud data have been deleted.</p>
           <Button onClick={() => window.location.href = '/'}>Go to Home</Button>
         </div>
       </div>
@@ -135,9 +94,9 @@ export default function DeleteAccountPage() {
             <ul className="text-sm text-destructive space-y-1 list-disc list-inside">
               <li>Your account and profile information</li>
               <li>All notebooks and collections</li>
-              <li>Quiz scores and progress</li>
-              <li>Subscription history</li>
-              <li>All personal data associated with your account</li>
+              <li>Quiz, quest and leaderboard progress</li>
+              <li>Followers and following</li>
+              <li>Shared links to your notebooks and folders</li>
             </ul>
           </div>
 
@@ -186,7 +145,7 @@ export default function DeleteAccountPage() {
         </div>
 
         <p className="text-sm text-muted-foreground">
-          We're sorry to see you go. Please confirm your email and tell us why you're leaving.
+          Enter your account email to continue.
         </p>
 
         {error && (
@@ -212,29 +171,18 @@ export default function DeleteAccountPage() {
             </p>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="reason">Reason for leaving (optional)</Label>
-            <Textarea
-              id="reason"
-              placeholder="Help us improve by telling us why you're leaving..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={3}
-            />
-          </div>
-
           <Button
             type="submit"
             variant="destructive"
             className="w-full"
             disabled={loading}
           >
-            {loading ? 'Submitting...' : 'Request Account Deletion'}
+            Continue
           </Button>
         </form>
 
         <p className="text-xs text-muted-foreground text-center">
-          Your request will be processed within 7 days. You can cancel by contacting support.
+          You will be asked to confirm before anything is deleted.
         </p>
       </div>
     </div>
